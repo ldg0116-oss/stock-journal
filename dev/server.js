@@ -98,9 +98,22 @@ const mocks = {
     getUuid: () => crypto.randomUUID()
   },
   UrlFetchApp: {
-    fetch(url) {
+    fetch(url, opts = {}) {
+      mocks.__lastFetch = { url, opts };
+      // AI: 스크립트 속성 키가 'mock'이면 실제 Claude 대신 흉내 답(요금 없음, dev/ai_mock.js)
+      if (/api\.anthropic\.com/.test(url) && opts.headers && opts.headers['x-api-key'] === 'mock') {
+        mocks.__fetchCount++;
+        const r = require('./ai_mock.js')(JSON.parse(opts.payload));
+        return { getResponseCode: () => r.code, getContentText: () => JSON.stringify(r.body) };
+      }
       let buf;
-      try { buf = execFileSync('curl', ['-s', '-L', '-m', '20', '-A', 'Mozilla/5.0', '-w', '\n__HTTP__%{http_code}', url], { maxBuffer: 64 << 20 }); }
+      const args = ['-s', '-L', '-m', '90', '-A', 'Mozilla/5.0', '-w', '\n__HTTP__%{http_code}'];
+      if (String(opts.method || '').toLowerCase() === 'post') {
+        args.push('-X', 'POST', '-H', 'Content-Type: ' + (opts.contentType || 'application/json'), '--data-binary', '@-');
+        Object.entries(opts.headers || {}).forEach(([k, v]) => args.push('-H', k + ': ' + v));
+      }
+      args.push(url);
+      try { buf = execFileSync('curl', args, { maxBuffer: 64 << 20, input: opts.payload || undefined }); }
       catch (e) { buf = Buffer.from('\n__HTTP__0'); }
       const s = buf.toString('latin1'), i = s.lastIndexOf('\n__HTTP__');
       const code = Number(s.slice(i + 9)) || 0, body = buf.subarray(0, i);

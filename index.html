@@ -171,6 +171,39 @@ details.manual summary{color:var(--muted);cursor:pointer}
 .users .u{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
 .users .u b{flex:1}
 .help{font-size:13px;color:var(--muted);line-height:1.6;margin:6px 0 0}
+main.chat{padding-bottom:96px}
+.msg{display:flex;margin:0 0 12px}
+.msg.me{justify-content:flex-end}
+.msg.ai{flex-direction:column;align-items:flex-start}
+.bub{max-width:88%;border-radius:16px;padding:9px 12px;font-size:14.5px;white-space:pre-wrap;word-break:break-word}
+.msg.me .bub{background:rgba(139,123,255,.2);border:1px solid rgba(139,123,255,.45);border-bottom-right-radius:6px}
+.msg.ai .bub{background:var(--card);border:1px solid var(--line);border-bottom-left-radius:6px}
+.bub.err{color:#ffb3bb;border-color:rgba(242,72,91,.4)}
+.bub.typing{color:var(--muted)}
+.bub.typing::after{content:'';display:inline-block;width:1.2em;text-align:left;animation:dots 1.2s steps(4) infinite}
+@keyframes dots{0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}}
+.acard{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:11px 12px;margin-top:8px;width:100%;max-width:520px}
+.acard.done{border-color:rgba(34,197,94,.45)}
+.acard.skip{opacity:.45}
+.acard .ah{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.acard .ah .side{font-size:12px;font-weight:700;border-radius:7px;padding:3px 7px}
+.acard .ar{font-size:13.5px;color:#c3c8d2;margin-top:5px;white-space:pre-wrap;word-break:break-word}
+.acard .ar.to{font-size:12.5px;color:var(--muted)}
+.acard .ab{display:flex;gap:8px;align-items:center;margin-top:10px}
+.acard select{margin:6px 0 0;padding:7px 9px;font-size:14px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:13.5px;margin-top:6px}
+.kv span{color:var(--muted)}.kv b{font-weight:500;color:#d4d8df;white-space:pre-wrap;word-break:break-word}
+.composer{position:fixed;left:0;right:0;bottom:calc(57px + env(safe-area-inset-bottom));z-index:25;background:rgba(13,15,19,.97);border-top:1px solid var(--line);padding:8px 12px}
+.composer .in{max-width:760px;margin:0 auto}
+.crow{display:flex;gap:8px;align-items:flex-end}
+.crow textarea{margin:0;min-height:42px;max-height:140px;resize:none;padding:9px 11px}
+.crow .ibtn{height:42px;min-width:42px;font-size:18px;flex:none}
+.crow .btn{height:42px;flex:none}
+.pics{display:flex;gap:8px;margin:0 0 8px}
+.pics div{position:relative}
+.pics img{width:56px;height:56px;object-fit:cover;border-radius:9px;border:1px solid var(--line);display:block}
+.pics button{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border-radius:50%;border:0;background:#3a4150;color:#fff;font-size:13px;line-height:22px;padding:0;cursor:pointer}
+.ex{display:block;width:100%;text-align:left;background:#11141a;border:1px solid var(--line);color:#d4d8df;border-radius:11px;padding:9px 11px;font:inherit;font-size:13.5px;margin-top:6px;cursor:pointer}
 @media (min-width:640px){.stats{grid-template-columns:repeat(4,1fr)}.kpis{grid-template-columns:repeat(6,1fr)}.chart{height:400px}}
 </style>
 </head>
@@ -178,6 +211,7 @@ details.manual summary{color:var(--muted);cursor:pointer}
 <div id="app"></div>
 <nav class="bottom" id="nav" style="display:none">
   <a href="#/trades" data-p="trades"><svg viewBox="0 0 24 24"><path d="M7 3v18M17 3v18"/><rect x="4.5" y="7" width="5" height="9" rx="1"/><rect x="14.5" y="5" width="5" height="8" rx="1"/></svg>매매</a>
+  <a href="#/ai" data-p="ai"><svg viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5z"/><path d="M12 7.2l.9 2 2 .9-2 .9-.9 2-.9-2-2-.9 2-.9z"/></svg>AI 기록</a>
   <a href="#/dash" data-p="dash"><svg viewBox="0 0 24 24"><path d="M4 20h16"/><path d="M5 15l4-4 3 3 7-7"/><path d="M15 7h4v4"/></svg>수익률</a>
   <a href="#/journal" data-p="journal"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>일지</a>
   <a href="#/settings" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>설정</a>
@@ -204,7 +238,7 @@ const TFS = [1, 3, 5, 15, 30, 60];
 const MKT = { KOSPI: '코스피', KOSDAQ: '코스닥', KONEX: '코넥스', US: '미국' };
 
 function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
-const S = { token: ls('sj_token') || '', user: null, users: [], recs: [], who: ls('sj_who') || 'me', edit: null, tf: { q: '', only: '' }, tlimit: 60, period: ls('sj_period') || 'all', jMonth: '', page: '' };
+const S = { token: ls('sj_token') || '', user: null, users: [], recs: [], who: ls('sj_who') || 'all', edit: null, ai: undefined, aiUse: null, server: 0, chat: null, aiBusy: false, aiDraft: '', aiPics: [], tf: { q: '', only: '' }, tlimit: 60, period: ls('sj_period') || 'all', jMonth: '', page: '' };
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -258,8 +292,8 @@ async function api(action, p = {}) {
   }
   return j.data;
 }
-function cacheSave() { try { ls('sj_cache', JSON.stringify({ user: S.user, users: S.users, recs: S.recs })); } catch (e) { } }
-function logoutLocal() { S.token = ''; S.user = null; S.recs = []; S.edit = null; ls('sj_token', null); ls('sj_cache', null); route(); }
+function cacheSave() { try { ls('sj_cache', JSON.stringify({ user: S.user, users: S.users, recs: S.recs, ai: S.ai, aiUse: S.aiUse, server: S.server })); } catch (e) { } }
+function logoutLocal() { if (S.user) ls('sj_chat_' + S.user.id, null); S.chat = null; S.aiPics = []; S.aiDraft = ''; S.token = ''; S.user = null; S.recs = []; S.edit = null; ls('sj_token', null); ls('sj_cache', null); route(); }
 function upsert(r) { const i = S.recs.findIndex(x => x.id === r.id); if (i >= 0) S.recs[i] = r; else S.recs.push(r); }
 function metaFor(r) {
   if (r.type === 'trade') { const c = calc(r); return { date: c.first, title: (r.name || r.sym) + (c.status === 'open' ? ' (보유)' : c.status === 'closed' ? ' (청산)' : ''), pnl: Math.round(c.realized * 100) / 100 }; }
@@ -300,8 +334,8 @@ function busyUI() { const a = document.activeElement; return $('#modal').classLi
 async function refresh(manual) {
   try {
     const [me, recs] = await Promise.all([api('me'), api('list')]);
-    S.user = me.user; S.users = me.users; S.recs = recs; lastRefresh = Date.now(); cacheSave();
-    if (S.who !== 'me' && S.who !== 'all' && !S.users.some(u => u.id === S.who)) S.who = 'me';
+    S.user = me.user; S.users = me.users; S.recs = recs; S.ai = !!me.ai; S.aiUse = me.aiUse || null; S.server = me.server || 1; lastRefresh = Date.now(); cacheSave();
+    if (S.who !== 'me' && S.who !== 'all' && !S.users.some(u => u.id === S.who)) S.who = 'all';
     if (!busyUI()) route(); if (manual) toast('새로 불러왔어요');
   } catch (e) { if (e.code !== 'LOGIN') toast(e.message); }
 }
@@ -357,7 +391,7 @@ const myTrades = () => S.recs.filter(r => r.type === 'trade' && visible(r));
 const app = () => $('#app');
 function header(title, o = {}) {
   const others = S.users.filter(u => u.id !== S.user.id);
-  const who = !o.noWho && others.length ? `<select id="whoSel" class="who">${[['me', '내 기록'], ...others.map(u => [u.id, u.name + ' 기록']), ['all', '모두']].map(([v, l]) => `<option value="${esc(v)}" ${S.who === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>` : '';
+  const who = !o.noWho && others.length ? `<select id="whoSel" class="who">${[['all', '모두'], ['me', '내 기록'], ...others.map(u => [u.id, u.name + ' 기록'])].map(([v, l]) => `<option value="${esc(v)}" ${S.who === v ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>` : '';
   return `<header class="top">${o.back ? `<button class="icon" onclick="goBack('${o.back}')" aria-label="뒤로">‹</button>` : ''}<h1>${title}</h1>${o.right || ''}${who}${o.refresh ? '<button class="ibtn" onclick="refresh(true)" aria-label="새로고침">↻</button>' : ''}</header>`;
 }
 function bindHeader() { const w = $('#whoSel'); if (w) w.onchange = () => { S.who = w.value; ls('sj_who', S.who); route(); }; }
@@ -408,6 +442,7 @@ function route() {
   else if (page === 'trade') renderTrade(arg);
   else if (page === 'journal') arg ? renderDay(arg) : renderJournal();
   else if (page === 'settings') renderSettings();
+  else if (page === 'ai') renderAI();
   else renderTrades();
   bindHeader();
 }
@@ -884,6 +919,7 @@ function renderDash() {
     if (mk.length) h += `<div class="card"><h3>월별 손익</h3>${mk.map(m => { const v = months[m], w = Math.abs(v) / mmax * 50; return `<div class="mbar"><span class="m">${m.slice(2).replace('-', '.')}</span><div class="bw"><i style="left:${v >= 0 ? 50 : 50 - w}%;width:${w}%;background:${v >= 0 ? 'var(--up)' : 'var(--down)'}"></i></div><span class="v ${ud(v)}">${shortMoney(v, main)}</span></div>`; }).join('')}</div>`;
     if (closed.length) {
       h += `<h2 class="sec">타점 분석 — 어떤 매매가 잘 됐나</h2>`;
+      if (new Set(closed.map(x => x.t.owner)).size > 1) h += gtable('사람별', groupRows(closed, x => userName(x.t.owner)), '위 손익은 모두 합친 값이에요. 한 사람만 보려면 오른쪽 위에서 고르세요.');
       h += gtable('타점 평가별 (첫 매수 기준)', groupRows(closed, x => x.c.grade || '미평가').sort((a, b) => a.k.localeCompare(b.k)), 'A급 타점이 실제로 수익이 좋은지 확인해 보세요.');
       h += gtable('셋업별', groupRows(closed, x => x.t.setup || '(없음)'));
       h += gtable('근거 신호별', groupRows(closed, x => (x.t.tags && x.t.tags.length ? x.t.tags : ['(없음)'])), '한 매매에 신호가 여러 개면 각각에 들어가요.');
@@ -979,6 +1015,242 @@ function renderDay(date) {
   setSaveState(j._dirty ? '저장 대기…' : '');
 }
 
+// ── AI 기록 (채팅·캡처 → 미리보기 → 등록) ──
+const AI_EX = [
+  '삼성전자 오늘 9시 15분에 196,000원 30주 샀어. 5분봉 눌림목에 거래량 터져서 들어감, 타점 좋았음',
+  '하이닉스 전부 612,000원에 팔았어',
+  '에코프로 복기: 장 초반 추격 매수였고 손절가 안 지켰음. 다음엔 시가 돌파 확인하고 들어가기',
+  '일지: 반도체 갭상승 후 밀림. 계획대로 추격 매수 안 하고 기다림'
+];
+function loadChat() { try { return JSON.parse(ls('sj_chat_' + S.user.id) || '[]'); } catch (e) { return []; } }
+function saveChat() { try { ls('sj_chat_' + S.user.id, JSON.stringify(S.chat.slice(-40).map(m => ({ ...m, actions: m.actions && m.actions.map(a => { const o = { ...a }; delete o._busy; return o; }) })))); } catch (e) { } }
+function renderAI() {
+  if (!S.chat) S.chat = loadChat();
+  app().innerHTML = header('AI로 기록', { noWho: true, right: S.chat.length ? '<button class="ibtn" id="aiclr" style="font-size:13px">새 대화</button>' : '' }) + `<main class="chat"><div id="chatlog"></div></main>
+    <div class="composer"><div class="in"><div class="pics" id="aipics" hidden></div>
+      <div class="crow"><button class="ibtn" id="aipic" aria-label="사진 올리기">📷</button><input type="file" id="aifile" accept="image/*" multiple hidden>
+        <textarea id="aitxt" rows="1" placeholder="말하듯 적어 보세요">${esc(S.aiDraft)}</textarea>
+        <button class="btn primary" id="aisend">보내기</button></div></div></div>`;
+  const ta = $('#aitxt'), grow = () => { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, 140) + 'px'; };
+  ta.oninput = () => { S.aiDraft = ta.value; grow(); };
+  ta.onkeydown = e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); sendAI(); } };
+  grow();
+  $('#aisend').onclick = sendAI;
+  $('#aipic').onclick = () => $('#aifile').click();
+  $('#aifile').onchange = e => { addPics(e.target.files); e.target.value = ''; };
+  if ($('#aiclr')) $('#aiclr').onclick = () => { if (!confirm('대화를 비울까요? (등록한 기록은 그대로 있어요)')) return; S.chat = []; saveChat(); renderAI(); };
+  const log = $('#chatlog');
+  log.onclick = e => {
+    const b = e.target.closest('[data-apply],[data-skip],[data-all],[data-ex],[data-pic]'); if (!b) return;
+    if (b.dataset.ex != null) { S.aiDraft = ta.value = AI_EX[+b.dataset.ex]; grow(); ta.focus(); return; }
+    if (b.dataset.pic != null) { $('#aifile').click(); return; }
+    if (b.dataset.all != null) return aiApplyAll(+b.dataset.all);
+    const [mi, ai] = (b.dataset.apply || b.dataset.skip).split(':').map(Number);
+    if (b.dataset.skip) { const a = S.chat[mi].actions[ai]; a._st = a._st === 'skip' ? '' : 'skip'; saveChat(); drawChat(false); return; }
+    aiApply(mi, ai);
+  };
+  log.onchange = e => { const s = e.target.closest('[data-pick]'); if (!s) return; const [mi, ai] = s.dataset.pick.split(':').map(Number); S.chat[mi].actions[ai]._pick = +s.value; saveChat(); drawChat(false); };
+  drawChat(true); drawPics();
+}
+function aiGate() {
+  if (S.ai) return '';
+  if (S.ai === undefined && !S.server) return '';
+  return `<div class="warnbox" style="margin:0 0 12px">${S.server >= 2 ? 'AI 키가 아직 없어서 지금은 쓸 수 없어요. 관리자가 README의 <b>AI 기록 켜기</b>대로 키를 넣으면 켜져요.' : '서버 코드를 새 버전으로 바꿔야 AI를 쓸 수 있어요. (README <b>서버 코드를 고쳤을 때</b>)'}</div>`;
+}
+function drawChat(scroll = true) {
+  const log = $('#chatlog'); if (!log) return;
+  let h = aiGate();
+  if (!S.chat.length) h += `<div class="card"><h3>💬 말로 기록하기</h3>
+    <p class="help" style="margin-top:0">매수·매도, 매수 근거, 복기, 하루 일지를 채팅하듯 적거나 증권사 <b>체결 내역 캡처</b>를 올리면 AI가 정리해서 보여 줘요. 확인하고 <b>등록</b>을 눌러야 저장돼요.</p>
+    <div class="lbl">예시 (누르면 입력돼요)</div>${AI_EX.map((x, i) => `<button class="ex" data-ex="${i}">${esc(x)}</button>`).join('')}
+    <button class="ex" data-pic="1">📷 체결 내역 캡처 올리기</button></div>`;
+  S.chat.forEach((m, mi) => {
+    if (m.role === 'me') { h += `<div class="msg me"><div class="bub">${m.imgs ? `<span class="muted small">📷 사진 ${m.imgs}장</span>${m.text ? '\n' : ''}` : ''}${esc(m.text)}</div></div>`; return; }
+    const acts = m.actions || [], pend = acts.filter(a => !a._st && aiReady(a)).length;
+    h += `<div class="msg ai">${m.text ? `<div class="bub ${m.err ? 'err' : ''}">${esc(m.text)}</div>` : ''}${acts.map((a, ai) => aiCard(a, mi, ai)).join('')}${pend > 1 ? `<button class="btn primary sm" data-all="${mi}" style="margin-top:8px">모두 등록 (${pend})</button>` : ''}</div>`;
+  });
+  if (S.aiBusy) h += '<div class="msg ai"><div class="bub typing">AI가 정리하는 중</div></div>';
+  log.innerHTML = h;
+  if (scroll) requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight));
+}
+function drawPics() {
+  const el = $('#aipics'); if (!el) return;
+  el.hidden = !S.aiPics.length;
+  el.innerHTML = S.aiPics.map((p, i) => `<div><img src="${p}" alt=""><button data-i="${i}" aria-label="빼기">×</button></div>`).join('');
+  el.onclick = e => { const b = e.target.closest('button[data-i]'); if (!b) return; S.aiPics.splice(+b.dataset.i, 1); drawPics(); };
+}
+async function addPics(files) {
+  for (const f of [...files]) {
+    if (S.aiPics.length >= 4) { toast('사진은 한 번에 4장까지예요'); break; }
+    if (!/^image\//.test(f.type)) continue;
+    try { S.aiPics.push(await shrinkImg(f)); } catch (e) { toast('사진을 못 읽었어요'); }
+  }
+  drawPics();
+}
+function shrinkImg(file, max = 1568) {
+  return new Promise((res, rej) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('img')); };
+    img.src = url;
+  });
+}
+// AI에게 주는 맥락: 내 보유 종목·최근 매매·선택 목록
+function aiCtx() {
+  const cs = cfg(), r2 = v => Math.round(v * 100) / 100, d = new Date();
+  const mine = S.recs.filter(r => r.type === 'trade' && r.owner === S.user.id).map(t => ({ t, c: calc(t) }));
+  return {
+    today: today(), now: nowHM(), weekday: WD[d.getDay()], user: S.user.name,
+    open: mine.filter(x => x.c.status === 'open').map(x => ({ trade_id: x.t.id, stock: x.t.name, sym: x.t.sym, mkt: x.t.mkt, position: x.c.pos, avg_cost: r2(x.c.avgCost), since: x.c.first })),
+    recent: mine.filter(x => x.c.status !== 'open').sort((a, b) => (b.t.updated || 0) - (a.t.updated || 0)).slice(0, 12)
+      .map(x => ({ trade_id: x.t.id, stock: x.t.name, sym: x.t.sym, mkt: x.t.mkt, status: x.c.status === 'closed' ? '청산' : '체결 없음', first: x.c.first, last: x.c.last, reviewed: !!(x.t.review && x.t.review.done) })),
+    lists: { setups: cs.setups, signals: cs.signals, mistakes: cs.mistakes, emotions: cs.emotions, kinds: { B: KINDS.B, S: KINDS.S } }
+  };
+}
+function aiSummary(a) {
+  if (a.type === 'fill') return `체결 ${a.side === 'B' ? '매수' : '매도'} ${a.stock} ${a.date} ${a.time || ''} ${a.price}×${a.qty}`;
+  if (a.type === 'info') return `계획·복기 ${a.stock}`;
+  return `일지 ${a.date}`;
+}
+function aiHistory() {
+  return S.chat.slice(-6).map(m => m.role === 'me' ? '나: ' + (m.imgs ? `[사진 ${m.imgs}장] ` : '') + (m.text || '')
+    : 'AI: ' + (m.text || '') + (m.actions || []).map(a => '\n  - ' + aiSummary(a) + (a._st === 'done' ? ' [등록함]' : ' [등록 안 함]')).join('')).join('\n');
+}
+async function sendAI() {
+  if (S.aiBusy) return;
+  const ta = $('#aitxt'), text = ta.value.trim(), pics = S.aiPics.slice();
+  if (!text && !pics.length) { ta.focus(); return; }
+  const history = aiHistory();
+  S.chat.push({ role: 'me', text, imgs: pics.length, at: Date.now() });
+  S.aiDraft = ''; ta.value = ''; ta.style.height = 'auto'; S.aiPics = []; S.aiBusy = true;
+  saveChat(); drawPics(); drawChat();
+  try {
+    const r = await api('ai', { text, images: pics, ctx: aiCtx(), history });
+    S.chat.push({ role: 'ai', text: r.reply, actions: r.actions || [], at: Date.now() });
+    if (S.aiUse) { S.aiUse.n++; S.aiUse.usd = (+S.aiUse.usd || 0) + (r.cost || 0); } else S.aiUse = { n: 1, usd: r.cost || 0 };
+  } catch (e) {
+    if (!S.user || !S.chat) { S.aiBusy = false; return; }
+    S.chat.push({ role: 'ai', text: e.message, err: true, at: Date.now() });
+    if (e.code === 'NOKEY') S.ai = false;
+  }
+  S.aiBusy = false; saveChat();
+  if (/^#\/ai/.test(location.hash)) drawChat();
+}
+// 기록 대상 찾기
+const isDate = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
+const ownTrade = id => { const r = id && S.recs.find(x => x.id === id && x.type === 'trade'); return r && r.owner === S.user.id ? r : null; };
+function aiStock(a) {
+  const t = ownTrade(a.trade_id); if (t) return { sym: t.sym, name: t.name, mkt: t.mkt };
+  const c = a.candidates || []; if (!c.length) return null;
+  if (a._pick != null && c[a._pick]) return c[a._pick];
+  const q = String(a.stock || '').trim().toUpperCase();
+  let i = c.findIndex(x => String(x.name).toUpperCase() === q || String(x.sym).toUpperCase() === q);
+  if (i < 0 && a.market) i = c.findIndex(x => x.mkt === a.market);
+  return c[Math.max(0, i)];
+}
+function aiTrade(a, s) {
+  const t = ownTrade(a.trade_id); if (t) return t;
+  if (!s) return null;
+  const mine = S.recs.filter(r => r.type === 'trade' && r.owner === S.user.id && r.sym === s.sym);
+  const open = mine.find(r => calc(r).status === 'open'); if (open) return open;
+  if (a.type === 'info') return mine.sort((x, y) => (y.updated || 0) - (x.updated || 0))[0] || null;
+  return null; // 새 매매
+}
+function aiReady(a) {
+  if (a.type === 'journal') return true;
+  if (!aiStock(a)) return false;
+  return a.type !== 'fill' || (num(a.price) > 0 && num(a.qty) > 0);
+}
+function aiCard(a, mi, ai) {
+  const st = a._st || '', key = mi + ':' + ai;
+  let body = '', to = '';
+  if (a.type === 'journal') {
+    const rows = [['시장', a.market], ['계획', a.plan], ['복기', a.review], ['배운 점', a.lesson], ['감정', a.emo], ['점수', a.score > 0 ? a.score : '']].filter(x => x[1]);
+    body = `<div class="ah"><span class="badge">일지</span><b>${isDate(a.date) ? mdw(a.date) : '오늘'}</b></div><div class="kv">${rows.map(([k, v]) => `<span>${k}</span><b>${esc(v)}</b>`).join('')}</div>`;
+    to = '그날 내 일지에 이어서 적어요';
+  } else {
+    const s = aiStock(a), t = s ? aiTrade(a, s) : null, c = t ? calc(t) : null, cur = s && s.mkt === 'US' ? 'USD' : 'KRW';
+    const cands = !ownTrade(a.trade_id) ? (a.candidates || []) : [];
+    const pick = cands.length > 1 && st !== 'done' ? `<select data-pick="${key}">${cands.map((x, i) => `<option value="${i}" ${s && x.sym === s.sym ? 'selected' : ''}>${esc(x.name)} · ${esc(x.sym)} · ${MKT[x.mkt] || x.mkt}</option>`).join('')}</select>` : '';
+    const name = s ? `<b>${esc(s.name)}</b><span class="muted small">${esc(s.sym)} · ${MKT[s.mkt] || s.mkt}</span>` : `<b>${esc(a.stock)}</b><span class="badge warn">종목을 못 찾았어요</span>`;
+    if (a.type === 'fill') {
+      const B = a.side === 'B', amt = num(a.price) * num(a.qty);
+      const extra = [a.kind, a.tf ? tfLabel(a.tf) + ' 근거' : '', '비용 ' + (a.fee >= 0 ? money(num(a.fee), cur, false) : '자동 계산')].filter(Boolean).join(' · ');
+      body = `<div class="ah"><span class="side ${B ? 'b' : 's'}">${B ? '매수' : '매도'}</span>${name}${a.grade ? `<span class="grade g${a.grade}">${a.grade}</span>` : ''}</div>${pick}
+        <div class="ar num">${isDate(a.date) ? md(a.date) : '오늘'} ${esc(a.time || '')} · <b>${px(a.price, cur)}</b> × ${fmtQty(a.qty)}주${amt ? ' · ' + money(amt, cur, false) : ''}</div>
+        <div class="ar muted small">${esc(extra)}</div>${a.note ? `<div class="ar">📝 ${esc(a.note)}</div>` : ''}`;
+      if (!(num(a.price) > 0 && num(a.qty) > 0)) body += '<div class="ar" style="color:#ffcf70">가격·수량이 없어요. 알려 주면 다시 정리해요.</div>';
+      to = t ? `기존 매매에 추가 · ${c.pos > 0 ? '보유 ' + fmtQty(c.pos) + '주' : '청산됨'}` : '새 매매로 시작';
+    } else {
+      const rows = [['셋업', a.setup], ['근거 신호', (a.tags || []).join(', ')], ['손절가', num(a.stop) > 0 ? px(a.stop, cur) : ''], ['목표가', num(a.target) > 0 ? px(a.target, cur) : ''], ['매수 근거', a.reason], ['확신도', a.conf > 0 ? a.conf : ''], ['감정', a.emo],
+        ['원칙 준수', { Y: '예', N: '아니오' }[a.follow] || ''], ['실수', (a.mistakes || []).join(', ')], ['잘한 점', a.good], ['아쉬운 점', a.bad], ['다음엔', a.next], ['점수', a.score > 0 ? a.score : ''], ['복기 완료', a.done === 'Y' ? '✓' : ''], ['모범 매매', a.star === 'Y' ? '⭐' : '']].filter(x => x[1] !== '' && x[1] != null);
+      body = `<div class="ah"><span class="badge">${a.done === 'Y' || a.follow || a.good || a.bad || (a.mistakes || []).length ? '복기' : '계획·근거'}</span>${name}</div>${pick}<div class="kv">${rows.map(([k, v]) => `<span>${k}</span><b>${esc(v)}</b>`).join('')}</div>`;
+      to = t ? `대상: ${c.first ? md(c.first) + (c.status === 'closed' && c.last !== c.first ? '~' + md(c.last) : '') + ' ' : ''}${c.status === 'open' ? '보유 중' : c.status === 'closed' ? '청산' : ''} 매매` : '새 매매로 시작';
+    }
+  }
+  const ready = aiReady(a);
+  const btns = st === 'done' ? `<span class="badge ok">등록됨 ✓</span><span class="sp"></span><a class="link" href="${a.type === 'journal' ? '#/journal/' + esc(a._id) : '#/trade/' + encodeURIComponent(a._id)}">보기 ›</a>`
+    : st === 'skip' ? `<span class="muted small">뺐어요</span><span class="sp"></span><button class="link" data-skip="${key}">되돌리기</button>`
+      : `<button class="btn primary sm" data-apply="${key}" ${!ready || a._busy ? 'disabled' : ''}>${a._busy ? '저장 중…' : '등록'}</button><button class="btn ghost sm" data-skip="${key}">빼기</button>${a._err ? `<span class="small" style="color:#ff7b88">${esc(a._err)}</span>` : ''}`;
+  return `<div class="acard ${st}">${body}${st === 'done' ? '' : `<div class="ar to">→ ${esc(to)}</div>`}<div class="ab">${btns}</div></div>`;
+}
+async function aiApply(mi, ai) {
+  const a = S.chat[mi] && S.chat[mi].actions[ai]; if (!a || a._st || a._busy || !aiReady(a)) return;
+  a._busy = true; a._err = ''; drawChat(false);
+  try { a._id = a.type === 'journal' ? await aiSaveJournal(a) : await aiSaveTrade(a); a._st = 'done'; }
+  catch (e) { a._err = e.message; toast(e.message, 3500); }
+  a._busy = false; saveChat(); drawChat(false);
+}
+async function aiApplyAll(mi) {
+  const m = S.chat[mi]; if (!m) return;
+  for (let i = 0; i < m.actions.length; i++) if (!m.actions[i]._st && aiReady(m.actions[i])) await aiApply(mi, i);
+}
+function addText(o, k, v) { v = String(v || '').trim(); if (!v) return; const old = String(o[k] || '').trim(); o[k] = old && !old.includes(v) ? old + '\n' + v : old || v; }
+async function aiSaveTrade(a) {
+  const s = aiStock(a), t0 = aiTrade(a, s);
+  if (!s && !t0) throw new Error('종목을 못 찾았어요');
+  const t = t0 ? clone(t0) : { id: uid('t'), type: 'trade', owner: S.user.id, sym: s.sym, name: s.name, mkt: s.mkt, fills: [], setup: '', tags: [], plan: {}, review: {}, created: new Date().toISOString(), updated: 0 };
+  t.fills = t.fills || []; t.plan = t.plan || {}; t.review = t.review || {}; t.tags = t.tags || [];
+  if (a.type === 'fill') {
+    const price = num(a.price), qty = num(a.qty), manual = typeof a.fee === 'number' && a.fee >= 0;
+    if (!(price > 0) || !(qty > 0)) throw new Error('가격·수량이 없어요');
+    t.fills.push({
+      id: uid('f'), side: a.side === 'S' ? 'S' : 'B', date: /^\d{4}-\d{2}-\d{2}$/.test(a.date) ? a.date : today(), time: /^\d{2}:\d{2}$/.test(a.time) ? a.time : '',
+      price, qty, fee: manual ? a.fee : autoFee(a.side, price, qty, t.mkt), feeManual: manual,
+      grade: a.grade || '', tf: a.tf || '', kind: a.kind || (a.side === 'B' && !t0 ? '신규 진입' : ''), note: a.note || '', src: 'ai'
+    });
+  } else {
+    if (a.setup) t.setup = a.setup;
+    if ((a.tags || []).length) t.tags = union(t.tags, a.tags);
+    if (num(a.stop) > 0) t.plan.stop = num(a.stop);
+    if (num(a.target) > 0) t.plan.target = num(a.target);
+    addText(t.plan, 'reason', a.reason);
+    if (a.conf >= 1 && a.conf <= 5) t.plan.conf = String(a.conf);
+    if (a.emo) t.plan.emo = a.emo;
+    if (a.follow) t.review.follow = a.follow;
+    if ((a.mistakes || []).length) t.review.mistakes = union(t.review.mistakes, a.mistakes);
+    addText(t.review, 'good', a.good); addText(t.review, 'bad', a.bad); addText(t.review, 'next', a.next);
+    if (a.score >= 1 && a.score <= 5) t.review.score = String(a.score);
+    if (a.done === 'Y') { t.review.done = true; t.review.at = today(); }
+    if (a.star === 'Y') t.star = 'Y';
+  }
+  return (await saveRec(t)).id;
+}
+async function aiSaveJournal(a) {
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(a.date) ? a.date : today(), id = jid(date), rec = S.recs.find(r => r.id === id);
+  const j = rec ? clone(rec) : { id, type: 'journal', owner: S.user.id, date, updated: 0 };
+  ['market', 'plan', 'review', 'lesson'].forEach(k => addText(j, k, a[k]));
+  if (a.emo) j.emo = a.emo;
+  if (a.score >= 1 && a.score <= 5) j.score = String(a.score);
+  await saveRec(j);
+  return date;
+}
+
 // ── 설정 ──
 function renderSettings() {
   const myId = 's_' + S.user.id, rec = S.recs.find(r => r.id === myId);
@@ -1002,6 +1274,8 @@ function renderSettings() {
         <label>처음 비밀번호<input id="nupw" type="text" autocomplete="off"></label>
         <button class="btn full" id="nub">계정 만들기</button>
         <p class="help">만든 아이디·비밀번호를 친구에게 알려 주고, 친구가 로그인한 뒤 설정에서 비밀번호를 바꾸게 하세요.</p></details></div>` : ''}
+    <div class="card"><h3>AI 기록</h3>
+      <p class="help" style="margin-top:0">${S.ai ? '연결됨 · Claude Opus 5.5' : S.server >= 2 ? 'AI 키가 아직 없어요. 관리자가 README의 <b>AI 기록 켜기</b>대로 키를 넣으면 켜져요.' : '서버 코드를 새 버전으로 바꿔야 AI를 쓸 수 있어요 (README <b>서버 코드를 고쳤을 때</b>).'}${S.aiUse && S.aiUse.n ? `<br>이번 달 사용 (모두 합계): ${S.aiUse.n}번 · 약 $${(+S.aiUse.usd).toFixed(2)}` : ''}</p></div>
     <div class="card"><h3>수수료·세금 (자동 계산용)</h3>
       <div class="two"><label>국내 수수료 %<input data-bind="feeKR" data-num="1" inputmode="decimal" value="${esc(val('feeKR'))}"></label><label>국내 매도 세금 %<input data-bind="taxKR" data-num="1" inputmode="decimal" value="${esc(val('taxKR'))}"></label></div>
       <label>미국 수수료 %<input data-bind="feeUS" data-num="1" inputmode="decimal" value="${esc(val('feeUS'))}"></label>
@@ -1063,7 +1337,7 @@ function exportCSV() {
 // ── 시작 ──
 (function boot() {
   if (S.token) {
-    try { const c = JSON.parse(ls('sj_cache') || 'null'); if (c && c.user) { S.user = c.user; S.users = c.users || []; S.recs = c.recs || []; } } catch (e) { }
+    try { const c = JSON.parse(ls('sj_cache') || 'null'); if (c && c.user) { S.user = c.user; S.users = c.users || []; S.recs = c.recs || []; S.ai = c.ai; S.aiUse = c.aiUse || null; S.server = c.server || 0; } } catch (e) { }
     route(); refresh();
   } else route();
 })();

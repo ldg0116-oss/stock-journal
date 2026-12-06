@@ -10,8 +10,11 @@
  * [코드를 고친 뒤] 붙여넣기 → 저장 → 배포 → 배포 관리 → 연필 → 버전: 새 버전 → 배포 (URL은 그대로)
  */
 
-var SERVER_VERSION = 1;
+var SERVER_VERSION = 2;
 var TOKEN_DAYS = 90;
+// AI 기록: 키는 [프로젝트 설정 → 스크립트 속성]의 ANTHROPIC_API_KEY에 넣는다(코드·저장소에 넣지 않기)
+var AI_MODEL = 'claude-opus-5-5';
+var AI_DAILY = 100; // 한 사람이 하루에 AI를 부를 수 있는 횟수(요금 보호)
 var COLS = {
   users: ['아이디', '비밀번호', '이름', '관리자', '만든날'],
   records: ['id', '주인', '종류', '날짜', '제목', '손익', '수정', '삭제', 'json'],
@@ -65,7 +68,8 @@ function handle_(req) {
   if (a === 'login') return login_(req.id, req.pw);
   var me = auth_(req.token);
   switch (a) {
-    case 'me': return { user: pub_(me), users: users_().map(pub_) };
+    case 'me': return { user: pub_(me), users: users_().map(pub_), ai: !!props_().getProperty('ANTHROPIC_API_KEY'), aiUse: aiUse_(), server: SERVER_VERSION };
+    case 'ai': return ai_(me, req);
     case 'logout': props_().deleteProperty('tok:' + req.token); return true;
     case 'passwd': return passwd_(me, req.old, req.pw);
     case 'addUser': return addUser_(me, req.id, req.pw, req.name);
@@ -246,6 +250,154 @@ function export_(withCandles) {
       try { out.candles[String(r[0])] = JSON.parse(r[2]); } catch (e) { }
     });
   }
+  return out;
+}
+
+// ── AI 기록 (채팅·캡처 → 기록 미리보기) ──
+// 앱이 보낸 말·사진·맥락(보유 종목 등)을 Claude에게 넘기고, 저장할 기록 후보(actions)를 받아 돌려준다.
+// 실제 저장은 앱에서 사용자가 '등록'을 눌렀을 때 save로 한다.
+var AI_SYSTEM = [
+  '너는 주식 매매일지 앱의 기록 도우미다. 사용자가 채팅으로 말하거나 증권사 체결 내역 캡처를 보내면, 앱에 저장할 기록(actions)으로 정리하고 짧게 답한다(reply).',
+  '앱은 actions를 미리보기 카드로 보여 주고, 사용자가 등록을 눌러야 저장된다.',
+  '',
+  '## 원칙',
+  '- 사용자가 말했거나 사진에 보이는 사실만 기록한다. 가격·수량·시각을 짐작으로 만들지 않는다.',
+  '- 꼭 필요한 값(종목, 매수/매도, 가격, 수량)이 빠졌으면 그 체결은 만들지 말고 reply에서 물어본다. 날짜는 말이 없으면 오늘이다. 시각은 모르면 비워 둔다.',
+  '- 모르는 값은 비워 둔다: 글자는 "", 숫자는 0, 목록은 []. fee만 모르면 -1이다.',
+  '- reply는 한국어 1~3문장. 무엇을 정리했는지와 빠진 정보만 말하고, 카드에 보이는 숫자를 길게 되풀이하지 않는다.',
+  '- 매매 기록과 관계없는 말이면 actions는 []로 두고 짧게 답한다. 종목 추천이나 매수·매도 권유는 하지 않는다.',
+  '',
+  '## <context> 읽는 법',
+  '- today, now, weekday: 사용자 휴대폰 기준(한국) 오늘 날짜·현재 시각·요일. "어제", "아까", "월요일" 같은 말은 이것을 기준으로 날짜를 계산한다.',
+  '- open: 보유 중인 매매(trade_id, stock, sym, mkt, position=보유 수량, avg_cost=평균 단가, since=첫 매수일).',
+  '- recent: 최근에 끝난 매매(청산). reviewed=복기 완료 여부.',
+  '- lists: 사용자가 쓰는 선택 목록(setups 셋업, signals 근거 신호, mistakes 실수, emotions 감정, kinds 체결 구분).',
+  '- <recent_chat>: 바로 앞 대화. "아까 그거", "시간은 9시 20분이야" 같은 말이 무엇을 가리키는지 여기서 찾는다.',
+  '  - [등록함]으로 표시된 기록은 이미 저장됐다. 같은 체결을 다시 만들지 않는다. 저장된 체결을 고쳐 달라고 하면, 매매 화면에서 체결을 눌러 직접 고치라고 안내한다.',
+  '  - [등록 안 함]인 제안을 고쳐 달라고 하면 고친 값으로 다시 만든다.',
+  '',
+  '## type "fill" (체결 1건)',
+  '- 보유 중(open)인 종목을 더 사거나 팔면 그 trade_id를 넣는다. 처음 사는 종목이면 trade_id는 ""이다. stock에는 항상 종목명(국내) 또는 티커(미국)를 넣는다.',
+  '- market: 국내면 KOSPI/KOSDAQ/KONEX 중 아는 것, 미국이면 US, 모르면 "".',
+  '- side: 매수 B, 매도 S. "전부/다 팔았다"면 qty는 open의 position이다.',
+  '- date는 YYYY-MM-DD, time은 HH:MM(24시간). 미국 주식 시각은 미국 동부 현지 시각(ET)으로 넣는다. 사용자가 한국 시각으로 말하면 바꾼다(서머타임인 3월 둘째 일요일~11월 첫째 일요일은 한국-13시간, 그 밖에는 한국-14시간. 날짜가 바뀌면 date도 바꾼다).',
+  '- price는 1주 체결가(원 또는 달러), qty는 주식 수.',
+  '- fee: 사용자가 수수료·세금 합계를 말했거나 사진에 있으면 그 값, 아니면 -1(앱이 자동 계산).',
+  '- kind: lists.kinds에서 고른다. 처음 사는 매수는 "신규 진입". 보유 중 평균 단가보다 높게 더 사면 "추가 매수(불타기)", 낮게 더 사면 "물타기". 매도는 평균 단가보다 높게 전량이면 "익절", 일부면 "일부 익절", 낮게 팔면 "손절". 사용자가 다르게 말하면 그 말을 따른다.',
+  '- grade(타점 평가): 사용자가 그 자리를 평가한 말이 있을 때만. 좋았다·잘 잡았다 → A, 그럭저럭 → B, 나빴다·추격·잘못 잡음 → C. 없으면 "".',
+  '- tf(근거로 본 차트): "5분봉 보고" → "5", 일봉 → "D". 없으면 "".',
+  '- note: 그 자리에서 사고판 이유를 사용자가 말한 대로 짧게. 없으면 "".',
+  '- 증권사 캡처: 체결된 줄만 쓴다(미체결·취소·정정 제외). 같은 주문의 부분 체결(같은 종목·방향·가격)은 수량을 합친다. 화면에 날짜가 없으면 오늘로 본다.',
+  '',
+  '## type "info" (매매 하나의 계획·근거·복기)',
+  '- setup(셋업), tags(근거 신호), stop(손절가), target(목표가), reason(매수 근거), conf(확신도 1~5), emo(매수 때 감정), follow(원칙대로 했으면 Y, 어겼으면 N), mistakes(실수), good(잘한 점), bad(아쉬운 점), next(다음엔), score(점수 1~5), done(복기 완료면 Y), star(사용자가 모범 매매라고 하면 Y).',
+  '- 대상 매매는 trade_id(open 또는 recent)로 가리킨다. 같은 메시지에서 새 종목을 사면서 근거를 말하면 fill과 함께 info도 만든다(trade_id "", 같은 stock).',
+  '- setup, tags, mistakes, emo는 lists에 있는 말을 먼저 쓰고, 맞는 게 없을 때만 짧은 새 말을 쓴다.',
+  '- 청산한 매매의 복기를 충분히 말했으면 done을 Y로 한다.',
+  '- 복기를 도와 달라고 하면 reply에서 짧은 질문 1~2개로 원칙 준수·실수·다음 행동을 물어본다.',
+  '',
+  '## type "journal" (하루 일지)',
+  '- 특정 매매가 아니라 하루 전체 이야기일 때: market(시장 상황), plan(계획·원칙), review(그날 매매 복기), lesson(배운 점), emo(감정), score(1~5).'
+].join('\n');
+
+function aiSchema_() {
+  var S = function (d) { return { type: 'string', description: d }; };
+  var N = function (d) { return { type: 'number', description: d }; };
+  var I = function (d) { return { type: 'integer', description: d }; };
+  var E = function (v, d) { return { type: 'string', enum: v, description: d }; };
+  var L = function (d) { return { type: 'array', items: { type: 'string' }, description: d }; };
+  var obj = function (p) { return { type: 'object', properties: p, required: Object.keys(p), additionalProperties: false }; };
+  var ref = {
+    trade_id: S('기존 매매 id(context의 open·recent). 새 매매면 ""'),
+    stock: S('종목명(국내) 또는 티커(미국)'),
+    market: E(['KOSPI', 'KOSDAQ', 'KONEX', 'US', ''], '시장, 모르면 ""')
+  };
+  var ext = function (base, more) { var o = {}; Object.keys(base).forEach(function (k) { o[k] = base[k]; }); Object.keys(more).forEach(function (k) { o[k] = more[k]; }); return o; };
+  var fill = obj(ext({ type: { type: 'string', enum: ['fill'] } }, ext(ref, {
+    side: E(['B', 'S'], 'B 매수, S 매도'),
+    date: S('YYYY-MM-DD'), time: S('HH:MM, 모르면 ""'),
+    price: N('1주 체결가'), qty: N('주식 수'), fee: N('수수료+세금 합계, 모르면 -1'),
+    grade: E(['A', 'B', 'C', ''], '타점 평가'), tf: E(['D', '60', '15', '5', '3', '1', ''], '근거로 본 차트'),
+    kind: S('체결 구분'), note: S('타점 메모')
+  })));
+  var info = obj(ext({ type: { type: 'string', enum: ['info'] } }, ext(ref, {
+    setup: S('셋업'), tags: L('근거 신호'), stop: N('손절가, 없으면 0'), target: N('목표가, 없으면 0'),
+    reason: S('매수 근거'), conf: I('확신도 1~5, 없으면 0'), emo: S('매수 때 감정'),
+    follow: E(['Y', 'N', ''], '원칙 준수'), mistakes: L('실수'), good: S('잘한 점'), bad: S('아쉬운 점'), next: S('다음엔'),
+    score: I('점수 1~5, 없으면 0'), done: E(['Y', ''], '복기 완료'), star: E(['Y', ''], '모범 매매')
+  })));
+  var journal = obj({
+    type: { type: 'string', enum: ['journal'] }, date: S('YYYY-MM-DD'),
+    market: S('시장 상황'), plan: S('계획·원칙'), review: S('그날 매매 복기'), lesson: S('배운 점'),
+    emo: S('감정'), score: I('점수 1~5, 없으면 0')
+  });
+  return obj({ reply: S('사용자에게 하는 짧은 답(한국어)'), actions: { type: 'array', items: { anyOf: [fill, info, journal] } } });
+}
+
+function aiUse_() {
+  try { return JSON.parse(props_().getProperty('aiuse:' + nowStr_().slice(0, 7)) || 'null'); } catch (e) { return null; }
+}
+
+function ai_(me, req) {
+  var key = props_().getProperty('ANTHROPIC_API_KEY');
+  if (!key) throw fail_('NOKEY', 'AI 키가 아직 없어요. 관리자가 README의 "AI 기록 켜기"대로 키를 넣어야 해요');
+  var text = String(req.text || '').slice(0, 4000), imgs = (req.images || []).slice(0, 4);
+  if (!text.trim() && !imgs.length) throw fail_('BAD', '내용을 입력해 주세요');
+  var cache = CacheService.getScriptCache(), ck = 'ai:' + me.id + ':' + nowStr_().slice(0, 10), used = Number(cache.get(ck) || 0);
+  if (used >= AI_DAILY) throw fail_('BAD', '오늘 AI 사용 한도(' + AI_DAILY + '번)를 다 썼어요. 내일 다시 해 주세요');
+  cache.put(ck, String(used + 1), 21600);
+
+  var content = [];
+  imgs.forEach(function (im) {
+    var m = /^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+\/=]+)$/.exec(String(im));
+    if (m && m[2].length < 6e6) content.push({ type: 'image', source: { type: 'base64', media_type: m[1], data: m[2] } });
+  });
+  var hist = String(req.history || '').slice(-6000);
+  content.push({
+    type: 'text', text: '<context>\n' + JSON.stringify(req.ctx || {}).slice(0, 30000) + '\n</context>\n' +
+      (hist ? '<recent_chat>\n' + hist + '\n</recent_chat>\n' : '') +
+      '<message>\n' + (text.trim() || '(사진만 보냄: 체결 내역을 정리해 줘)') + '\n</message>'
+  });
+  var body = {
+    model: AI_MODEL, max_tokens: 16000,
+    fallbacks: 'default', // 안전 필터에 걸리면 서버에서 다른 Claude 모델로 자동 재시도
+    system: [{ type: 'text', text: AI_SYSTEM, cache_control: { type: 'ephemeral' } }],
+    output_config: { effort: imgs.length ? 'medium' : 'low', format: { type: 'json_schema', schema: aiSchema_() } },
+    messages: [{ role: 'user', content: content }]
+  };
+  var res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
+    method: 'post', contentType: 'application/json', payload: JSON.stringify(body), muteHttpExceptions: true,
+    headers: { 'x-api-key': key, 'anthropic-version': '2026-10-21', 'anthropic-beta': 'server-side-fallback-2026-07-01' }
+  });
+  var code = res.getResponseCode(), j = null;
+  try { j = JSON.parse(res.getContentText()); } catch (e) { }
+  if (code !== 200 || !j) {
+    var msg = String((j && j.error && j.error.message) || res.getContentText() || '').slice(0, 200);
+    if (code === 401 || code === 403) throw fail_('AI', 'AI 키가 맞지 않아요(관리자 확인 필요)');
+    if (code === 429) throw fail_('AI', 'AI 요청이 많아요. 잠시 뒤 다시 해 주세요');
+    if (code === 529 || code >= 500) throw fail_('AI', 'AI 서버가 바빠요. 잠시 뒤 다시 해 주세요');
+    if (/credit|balance|billing/i.test(msg)) throw fail_('AI', 'AI 크레딧(충전 금액)이 부족해요(관리자 확인 필요)');
+    throw fail_('AI', 'AI 오류 (' + code + ' ' + msg + ')');
+  }
+  if (j.stop_reason === 'refusal') throw fail_('AI', 'AI가 이 요청은 처리하지 않았어요. 다르게 말해 주세요');
+  if (j.stop_reason === 'max_tokens') throw fail_('AI', '내용이 너무 길어요. 나눠서 보내 주세요');
+  var txt = (j.content || []).filter(function (b) { return b.type === 'text'; }).map(function (b) { return b.text; }).join('');
+  var out;
+  try { out = JSON.parse(txt); } catch (e) { throw fail_('AI', 'AI 답을 읽지 못했어요. 다시 해 주세요'); }
+  if (!out || typeof out.reply !== 'string' || !Array.isArray(out.actions)) throw fail_('AI', 'AI 답 형식이 이상해요. 다시 해 주세요');
+
+  // 새 종목은 종목 검색으로 코드 후보를 붙여 준다
+  out.actions.forEach(function (a) {
+    if (a.type === 'journal' || !a.stock) return;
+    try { a.candidates = search_(a.stock).slice(0, 6); } catch (e) { a.candidates = []; }
+  });
+
+  // 이번 달 사용량 기록(설정 화면에서 보여 줌)
+  var u = j.usage || {}, mk = 'aiuse:' + nowStr_().slice(0, 7), use = aiUse_() || { n: 0, usd: 0 };
+  var usd = ((u.input_tokens || 0) * 4 + (u.cache_creation_input_tokens || 0) * 5 + (u.cache_read_input_tokens || 0) * 0.2 + (u.output_tokens || 0) * 20) / 1e6;
+  use.n++; use.usd = Math.round((use.usd + usd) * 10000) / 10000;
+  try { props_().setProperty(mk, JSON.stringify(use)); } catch (e) { }
+  out.cost = Math.round(usd * 10000) / 10000;
   return out;
 }
 

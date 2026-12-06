@@ -7,11 +7,12 @@
 - `config.js`: 서버 주소 `API_URL`(구글 앱스스크립트 웹 앱 …/exec). localhost에서 열면 무시하고 `/api`(테스트 서버) 사용.
 - `apps-script/Code.gs`: 서버. 구글 앱스스크립트에 운영자가 직접 붙여넣고 배포함(Claude가 직접 못 올림). 데이터는 운영자 드라이브의 시트 '주식매매일지 DB'(`users`·`records`·`candles` 탭, 모든 칸 글자 형식).
 - `dev/server.js`: 로컬 테스트 서버. Code.gs를 그대로 실행하고 구글 서비스(시트·캐시·속성·UrlFetch 등)는 흉내. 데이터는 `dev/data/db.json`(git 제외).
+- `dev/ai_mock.js`: 로컬용 가짜 Claude(`db.json`의 `props.ANTHROPIC_API_KEY`가 `mock`일 때). 요청 모양·JSON 스키마 규칙(union ≤16, 선택 ≤24, additionalProperties:false 등)을 검사한 뒤 단순 규칙으로 답을 만듦.
 - `dev/make_icons.py`: 아이콘 PNG 생성(라이브러리 없이).
 
 ## 데이터 모양 (records 탭의 json, AI 타점 분석의 재료)
 - trade: `sym name mkt(KOSPI|KOSDAQ|KONEX|US) setup tags[] plan{stop,target,reason,conf,emo} review{follow,mistakes[],good,bad,next,score,done,at} star metrics{mfe,mae,after20} fills[]`
-- fill: `id side(B|S) date time(현지) price qty fee feeManual grade(A|B|C) tf(D|60|15|5|3|1) kind note`
+- fill: `id side(B|S) date time(현지) price qty fee feeManual grade(A|B|C) tf(D|60|15|5|3|1) kind note src('ai'=AI 채팅으로 등록)`
 - journal: id `j_<아이디>_<날짜>`, `date market plan review lesson emo score`
 - settings: id `s_<아이디>`, `feeKR taxKR feeUS setups signals mistakes emotions`
 - candles: key `I|<야후심볼>|<날짜>` → `{base(분), off(초), bars:[[UTC초,o,h,l,c,v]]}`
@@ -19,9 +20,21 @@
 - 키 이름을 바꾸면 기존 시트 데이터와 내보내기(`exportJSON`의 guide)도 같이 맞출 것.
 
 ## 서버 API (POST, text/plain JSON `{action, token, ...}` → `{ok, data | code, error}`)
-`ping login me logout passwd addUser resetPw list save(rec, meta, base) del search daily intraday export`
-- 로그인: 첫 로그인 = 관리자 생성. 비밀번호는 salt+SHA-256. 토큰은 Script Properties(90일).
+`ping login me logout passwd addUser resetPw list save(rec, meta, base) del search daily intraday export ai(text, images, ctx, history)`
+- 로그인: 첫 로그인 = 관리자 생성. 비밀번호는 salt+SHA-256. 토큰은 Script Properties(90일). 각자 계정 유지(운영자 결정, 2026-12-06).
 - 차트: 국내 일봉 네이버 `siseJson`, 그 외 야후 v8 chart. 브라우저에서 직접 호출은 CORS로 막혀서 반드시 서버 경유.
+- `me`는 `ai`(키 있음), `aiUse`(이번 달 사용 `{n, usd}`, Script Properties `aiuse:YYYY-MM`), `server`(SERVER_VERSION, 지금 2)도 돌려줌. 화면은 `server`가 2 미만이면 '서버 새 버전 필요' 안내.
+
+## AI 기록 (화면 `#/ai`, 서버 `ai_`)
+- 모델 `claude-opus-5-5`(운영자가 고름). 키는 Script Properties `ANTHROPIC_API_KEY`(운영자가 직접 넣음, 코드·저장소·대화에 쓰지 않기). 하루 한도 `AI_DAILY`(사람당 100).
+- Apps Script라 SDK 없이 `UrlFetchApp`으로 `POST /v1/messages`(헤더 `anthropic-version: 2026-10-21`, `anthropic-beta: server-side-fallback-2026-07-01`, 본문 `fallbacks: "default"`).
+- 매번 한 턴짜리 요청: 사용자 메시지 안에 `<context>`(화면이 만든 보유·최근 매매·선택 목록, `aiCtx()`), `<recent_chat>`(최근 6개, `[등록함]/[등록 안 함]` 표시), `<message>`, 사진(최대 4장, 화면에서 1568px JPEG로 줄임).
+- 답 형식은 구조화 출력(`output_config.format` json_schema, `aiSchema_()`): `{reply, actions[]}`, action은 `fill | info | journal` 셋 중 하나(anyOf). 모르는 값은 `""`/`0`/`[]`, fee만 `-1`=자동. 시스템 프롬프트는 `AI_SYSTEM`(캐시).
+- 새 종목은 서버가 `search_`로 `candidates`를 붙임. 화면은 미리보기 카드 → 사용자가 **등록**을 눌러야 `save`. 대상 매매: trade_id(내 것) → 같은 종목 보유 중 → (info만) 최근 매매 → 없으면 새 매매.
+- 실제 API 호출은 운영자 키가 있어야 시험 가능. 로컬은 `mock` 키로 화면 흐름만 시험.
+
+## 화면 메모
+- 기록 보기 기본값은 '모두'(`S.who='all'`, 운영자 요청 2026-12-06). 수익률은 모두 합친 값 + '사람별' 표.
 
 ## 작업 방식
 - 사용자는 개발자가 아님. 진행 메시지까지 모두 한국어로 쉽게. 짧고 실행 중심.
