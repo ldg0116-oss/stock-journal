@@ -514,7 +514,7 @@ function drawTradeList() {
   const open = list.filter(x => x.c.status !== 'closed').sort((a, b) => (b.c.first || '9').localeCompare(a.c.first || '9'));
   const closed = list.filter(x => x.c.status === 'closed').sort((a, b) => b.c.last.localeCompare(a.c.last) || (b.t.updated || 0) - (a.t.updated || 0));
   let h = '';
-  if (!list.length) h = `<div class="empty">${S.recs.some(r => r.type === 'trade') && (f.q || f.only) ? '조건에 맞는 매매가 없어요.' : '아직 기록이 없어요.<br><br><b>+ 새 매매</b>로 첫 매수를 기록해 보세요.'}</div>`;
+  if (!list.length) h = `<div class="empty">${S.recs.some(r => r.type === 'trade') && (f.q || f.only) ? '조건에 맞는 매매가 없어요.' : '아직 기록이 없어요.<br><br><b>+ 새 매매</b>로 첫 매수를 기록해 보세요.'}${!catSel() && !f.q && !f.only && S.recs.some(r => r.type === 'trade' && r.cat) ? '<br><br>공부 기록은 오른쪽 위에서 <b>📚 분류</b>를 고르면 보여요.' : ''}</div>`;
   if (open.length) h += `<h2 class="sec">보유 중 · ${open.length}</h2>` + open.map(tradeItem).join('');
   if (closed.length) h += `<h2 class="sec">청산 · ${closed.length}</h2>` + closed.slice(0, S.tlimit).map(tradeItem).join('') + (closed.length > S.tlimit ? `<button class="btn full" onclick="S.tlimit+=100;drawTradeList()">더 보기 (${closed.length - S.tlimit})</button>` : '');
   $('#tlist').innerHTML = h;
