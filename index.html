@@ -99,6 +99,7 @@ input[type=date],input[type=time]{min-height:42px}
 .daychips{padding:0 4px 8px;align-items:center}
 .daychips input{width:auto;margin:0;padding:4px 8px;min-height:30px;font-size:13px}
 .chart{height:330px;width:100%;position:relative}
+.chart.sm{height:230px}
 .chart.pick{outline:2px dashed var(--acc);outline-offset:-2px;border-radius:8px}
 .chartfoot{display:flex;align-items:center;gap:8px;padding:8px 4px 0}
 .chartfoot span{flex:1}
@@ -604,6 +605,7 @@ function renderTrade(id) {
     <div class="chips daychips" id="cdays" ${CH.mode === 'D' ? 'hidden' : ''}></div>
     <div id="chart" class="chart ${CH.pick ? 'pick' : ''}"></div>
     <div class="chartfoot"><span id="cinfo" class="muted small"></span>${own ? `<button class="btn sm ${CH.pick ? 'primary' : ''}" id="cpick">🎯 차트에서 타점 찍기</button>` : ''}</div>
+    <div id="dwrap" ${CH.mode === 'D' ? 'hidden' : ''}><div class="lbl" style="margin:12px 4px 4px">일봉</div><div id="chart2" class="chart sm"></div></div>
     <div class="legend muted small"><span class="lg b">▲ 매수</span><span class="lg s">▼ 매도</span><span class="lg ma5">5</span><span class="lg ma20">20</span><span class="lg ma60">60</span><span class="lg ma120">120</span></div>
   </section>
   <section class="card">
@@ -723,9 +725,10 @@ function openFill(fid, preset = {}) {
 }
 
 // ── 차트 ──
-const CH = { chart: null, cs: null, mode: 'D', tf: 5, day: '', pick: false, seq: 0, mem: {}, tid: '', dash: null };
-CH.reset = t => { CH.tid = t.id; CH.mode = 'D'; CH.pick = false; const d = fillDays(t); CH.day = d.length ? d[d.length - 1] : today(); };
-function killCharts() { if (CH.chart) { try { CH.chart.remove(); } catch (e) { } CH.chart = null; } if (CH.dash) { try { CH.dash.remove(); } catch (e) { } CH.dash = null; } }
+const CH = { chart: null, chart2: null, cs: null, mode: 'D', tf: 3, day: '', pick: false, seq: 0, mem: {}, tid: '', dash: null };
+// 기본 차트: 보유 중이거나 시각 있는 체결이 없으면 일봉, 청산한 매매는 3분봉(아래에 일봉 함께)
+CH.reset = t => { CH.tid = t.id; CH.mode = calc(t).status !== 'open' && (t.fills || []).some(f => f.time) ? 'I' : 'D'; CH.tf = 3; CH.pick = false; const d = fillDays(t); CH.day = d.length ? d[d.length - 1] : today(); };
+function killCharts() { ['chart', 'chart2', 'dash'].forEach(k => { if (CH[k]) { try { CH[k].remove(); } catch (e) { } CH[k] = null; } }); }
 function fillDays(t) { return [...new Set((t.fills || []).map(f => f.date).filter(Boolean))].sort(); }
 async function libReady() {
   if (window.LightweightCharts) return;
@@ -749,7 +752,7 @@ function bindChartUI() {
   $('#cmode').onclick = e => {
     const b = e.target.closest('button'); if (!b) return; CH.mode = b.dataset.v;
     const ds = fillDays(S.edit);
-    if (CH.mode === 'I' && ds.length && CH.day !== 'span' && !ds.includes(CH.day)) { CH.day = ds[ds.length - 1]; drawDayChips(); } $$('#cmode button').forEach(x => x.classList.toggle('on', x === b)); $('#ctf').hidden = $('#cdays').hidden = CH.mode === 'D'; drawTradeChart(); };
+    if (CH.mode === 'I' && ds.length && CH.day !== 'span' && !ds.includes(CH.day)) { CH.day = ds[ds.length - 1]; drawDayChips(); } $$('#cmode button').forEach(x => x.classList.toggle('on', x === b)); $('#ctf').hidden = $('#cdays').hidden = $('#dwrap').hidden = CH.mode === 'D'; drawTradeChart(); };
   $('#ctf').onclick = e => { const b = e.target.closest('button'); if (!b) return; CH.tf = +b.dataset.v; $$('#ctf button').forEach(x => x.classList.toggle('on', x === b)); drawTradeChart(); };
   $('#cdays').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; CH.day = b.dataset.v; drawDayChips(); drawTradeChart(); };
   $('#cdays').onchange = e => { if (e.target.id === 'cdate' && e.target.value) { CH.day = e.target.value; drawDayChips(); drawTradeChart(); } };
@@ -788,9 +791,9 @@ function agg(bars, off, tf) {
 }
 function ma(c, n) { const out = []; let s = 0; for (let i = 0; i < c.length; i++) { s += c[i].close; if (i >= n) s -= c[i - n].close; if (i >= n - 1) out.push({ time: c[i].time, value: s / n }); } return out; }
 function fillTime(f) { if (!f.time) return null; const [y, m, d] = f.date.split('-').map(Number), [h, mi] = f.time.split(':').map(Number); return Date.UTC(y, m - 1, d, h, mi) / 1000; }
-function markersFor(t, candles, step) {
+function markersFor(t, candles, step, daily) {
   if (!candles.length) return [];
-  const daily = CH.mode === 'D', times = candles.map(k => k.time), out = [];
+  const times = candles.map(k => k.time), out = [];
   const dayOf = s => Math.floor(s / 86400);
   for (const f of sortFills(t.fills)) {
     let i = -1, outside = false;
@@ -810,14 +813,53 @@ function markersFor(t, candles, step) {
   }
   return out.sort((a, b) => (a.time < b.time ? -1 : a.time > b.time ? 1 : 0));
 }
+// 차트 한 개 그리기(캔들·거래량·이평·타점·평단/손절/목표선)
+function paintChart(el, candles, t, c, daily, step) {
+  const dec = c.cur === 'USD' ? 2 : 0, ch = mkChart(el, !daily);
+  const cs = ch.addCandlestickSeries({ upColor: '#f2485b', downColor: '#3f8cff', borderVisible: false, wickUpColor: '#f2485b', wickDownColor: '#3f8cff', priceFormat: { type: 'price', precision: dec, minMove: dec ? 0.01 : 1 } });
+  cs.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.22 } });
+  const vol = ch.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: 'v', lastValueVisible: false, priceLineVisible: false });
+  ch.priceScale('v').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
+  cs.setData(candles.map(k => ({ time: k.time, open: k.open, high: k.high, low: k.low, close: k.close })));
+  vol.setData(candles.map(k => ({ time: k.time, value: k.v || 0, color: k.close >= k.open ? 'rgba(242,72,91,.35)' : 'rgba(63,140,255,.35)' })));
+  [[5, '#f5c542'], [20, '#c86bff'], [60, '#33d17a'], [120, '#9aa3b2']].forEach(([n, col]) => {
+    if (candles.length <= n) return;
+    ch.addLineSeries({ color: col, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }).setData(ma(candles, n));
+  });
+  const mk = markersFor(t, candles, step, daily);
+  cs.setMarkers(mk);
+  if (c.pos > 0 && c.avgCost) cs.createPriceLine({ price: c.avgCost, color: '#f5a524', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '평단' });
+  if (num(t.plan.stop)) cs.createPriceLine({ price: num(t.plan.stop), color: '#3f8cff', lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: '손절' });
+  if (num(t.plan.target)) cs.createPriceLine({ price: num(t.plan.target), color: '#f2485b', lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: '목표' });
+  const n = candles.length;
+  if (n) {
+    if (daily) {
+      const idx = mk.length ? candles.findIndex(k => k.time === mk[0].time) : n - 1, last = mk.length ? candles.findIndex(k => k.time === mk[mk.length - 1].time) : n - 1;
+      ch.timeScale().setVisibleLogicalRange({ from: Math.max(-3, idx - 70), to: Math.min(n + 10, Math.max(last + 25, idx + 40)) });
+    } else if (n > 160 && mk.length) {
+      const idx = candles.findIndex(k => k.time === mk[0].time);
+      ch.timeScale().setVisibleLogicalRange({ from: Math.max(-5, idx - 70), to: Math.min(n + 8, idx + 90) });
+    } else ch.timeScale().setVisibleLogicalRange({ from: -5, to: n + 6 });
+  }
+  return { ch, cs, mk };
+}
+async function drawDaily2(t, c, seq) {
+  const el = $('#chart2'); if (!el) return;
+  try {
+    const candles = (await getDaily(t)).map(b => ({ time: b[0], open: b[1], high: b[2], low: b[3], close: b[4], v: b[5] }));
+    if (seq !== CH.seq || !document.body.contains(el) || !candles.length) return;
+    CH.chart2 = paintChart(el, candles, t, c, true, 86400).ch;
+  } catch (e) { }
+}
 async function drawTradeChart() {
   const t = S.edit, el = $('#chart'); if (!t || !el) return;
   const seq = ++CH.seq, info = $('#cinfo');
   if (CH.chart) { try { CH.chart.remove(); } catch (e) { } CH.chart = null; }
+  if (CH.chart2) { try { CH.chart2.remove(); } catch (e) { } CH.chart2 = null; }
   info.textContent = '차트 불러오는 중…';
   try {
     await libReady();
-    const c = calc(t), cur = c.cur, dec = cur === 'USD' ? 2 : 0;
+    const c = calc(t);
     let candles = [], note = '', step = 86400;
     if (CH.mode === 'D') {
       candles = (await getDaily(t)).map(b => ({ time: b[0], open: b[1], high: b[2], low: b[3], close: b[4], v: b[5] }));
@@ -835,34 +877,10 @@ async function drawTradeChart() {
       if (!candles.length) note = none || '이 날짜는 거래 데이터가 없어요 (휴장일·장 시작 전)';
     }
     if (seq !== CH.seq || !document.body.contains(el)) return;
-    const ch = mkChart(el, CH.mode !== 'D'); CH.chart = ch;
-    const cs = ch.addCandlestickSeries({ upColor: '#f2485b', downColor: '#3f8cff', borderVisible: false, wickUpColor: '#f2485b', wickDownColor: '#3f8cff', priceFormat: { type: 'price', precision: dec, minMove: dec ? 0.01 : 1 } });
-    CH.cs = cs;
-    cs.priceScale().applyOptions({ scaleMargins: { top: 0.08, bottom: 0.22 } });
-    const vol = ch.addHistogramSeries({ priceFormat: { type: 'volume' }, priceScaleId: 'v', lastValueVisible: false, priceLineVisible: false });
-    ch.priceScale('v').applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
-    cs.setData(candles.map(k => ({ time: k.time, open: k.open, high: k.high, low: k.low, close: k.close })));
-    vol.setData(candles.map(k => ({ time: k.time, value: k.v || 0, color: k.close >= k.open ? 'rgba(242,72,91,.35)' : 'rgba(63,140,255,.35)' })));
-    [[5, '#f5c542'], [20, '#c86bff'], [60, '#33d17a'], [120, '#9aa3b2']].forEach(([n, col]) => {
-      if (candles.length <= n) return;
-      ch.addLineSeries({ color: col, lineWidth: 1, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }).setData(ma(candles, n));
-    });
-    const mk = markersFor(t, candles, step);
-    cs.setMarkers(mk);
-    if (c.pos > 0 && c.avgCost) cs.createPriceLine({ price: c.avgCost, color: '#f5a524', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '평단' });
-    if (num(t.plan.stop)) cs.createPriceLine({ price: num(t.plan.stop), color: '#3f8cff', lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: '손절' });
-    if (num(t.plan.target)) cs.createPriceLine({ price: num(t.plan.target), color: '#f2485b', lineWidth: 1, lineStyle: 1, axisLabelVisible: true, title: '목표' });
-    const n = candles.length;
-    if (n) {
-      if (CH.mode === 'D') {
-        const idx = mk.length ? candles.findIndex(k => k.time === mk[0].time) : n - 1, last = mk.length ? candles.findIndex(k => k.time === mk[mk.length - 1].time) : n - 1;
-        ch.timeScale().setVisibleLogicalRange({ from: Math.max(-3, idx - 70), to: Math.min(n + 10, Math.max(last + 25, idx + 40)) });
-      } else if (n > 160 && mk.length) {
-        const idx = candles.findIndex(k => k.time === mk[0].time);
-        ch.timeScale().setVisibleLogicalRange({ from: Math.max(-5, idx - 70), to: Math.min(n + 8, idx + 90) });
-      } else ch.timeScale().setVisibleLogicalRange({ from: -5, to: n + 6 });
-    }
+    const { ch, cs, mk } = paintChart(el, candles, t, c, CH.mode === 'D', step);
+    CH.chart = ch; CH.cs = cs;
     ch.subscribeClick(onChartClick);
+    if (CH.mode !== 'D') drawDaily2(t, c, seq); // 분봉 아래에 일봉도 함께
     if (!CH.pick) info.textContent = note || (CH.mode === 'D' ? '일봉 · 이동평균 5/20/60/120' : `${Math.max(CH.tf, step / 60)}분봉${mk.length ? '' : ' · 시각이 있는 체결만 표시돼요'}`);
     else info.textContent = '차트에서 체결한 자리를 누르세요 (가격·시각이 채워져요)';
     if (CH.mode === 'D') excursion(t, candles, c);
