@@ -28,7 +28,7 @@
 - 확인은 로컬 테스트 서버로: preview `stock-journal-local`(포트 8091, `node dev/server.js`). 실제 데이터에 안 닿음. 모바일 크기로 확인.
 - `Code.gs`를 고치면 운영자가 앱스스크립트에 다시 붙여넣고 '새 버전'으로 재배포해야 함 → 꼭 알려 주기. 가능하면 서버는 덜 고치고 화면(`index.html`)에서 처리.
 - 저장소는 공개: 매매 데이터·내보낸 파일·비밀번호·토큰을 커밋하지 않기(`.gitignore` 확인).
-- 배포: `main`에 push → GitHub Pages(1~2분 뒤 반영). 커밋 메시지는 한국어로 짧게.
+- 배포: 저장소 `ldg0116-oss/stock-journal`(공개, 브랜치 `main`), `main`에 push → GitHub Pages → https://ldg0116-oss.github.io/stock-journal/ (1~2분 뒤 반영). 커밋 메시지는 한국어로 짧게.
 
 ## 앞으로 (운영자 계획)
 - 쌓인 '잘된 타점'(grade A, star, 근거 신호, 분봉 원본)을 분석해 AI가 타점을 제안하는 기능. 분석 재료는 설정 → 'AI 분석용 JSON' 내보내기 또는 서버 `export` 액션.
