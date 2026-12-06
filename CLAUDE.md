@@ -1,0 +1,34 @@
+# 주식 매매일지 — Claude Code 작업 가이드
+
+운영자와 친구 2명이 쓰는 주식 매매일지 웹앱(PWA). 매매 기록·수익률·타점(일봉/분봉 차트)·복기·일지. 설치·사용법은 `README.md`.
+
+## 구조
+- `index.html` 한 파일에 화면 전부(HTML·CSS·JS, 빌드 도구 없음). 차트는 TradingView Lightweight Charts 4.2.0(CDN), 글꼴 Pretendard(CDN).
+- `config.js`: 서버 주소 `API_URL`(구글 앱스스크립트 웹 앱 …/exec). localhost에서 열면 무시하고 `/api`(테스트 서버) 사용.
+- `apps-script/Code.gs`: 서버. 구글 앱스스크립트에 운영자가 직접 붙여넣고 배포함(Claude가 직접 못 올림). 데이터는 운영자 드라이브의 시트 '주식매매일지 DB'(`users`·`records`·`candles` 탭, 모든 칸 글자 형식).
+- `dev/server.js`: 로컬 테스트 서버. Code.gs를 그대로 실행하고 구글 서비스(시트·캐시·속성·UrlFetch 등)는 흉내. 데이터는 `dev/data/db.json`(git 제외).
+- `dev/make_icons.py`: 아이콘 PNG 생성(라이브러리 없이).
+
+## 데이터 모양 (records 탭의 json, AI 타점 분석의 재료)
+- trade: `sym name mkt(KOSPI|KOSDAQ|KONEX|US) setup tags[] plan{stop,target,reason,conf,emo} review{follow,mistakes[],good,bad,next,score,done,at} star metrics{mfe,mae,after20} fills[]`
+- fill: `id side(B|S) date time(현지) price qty fee feeManual grade(A|B|C) tf(D|60|15|5|3|1) kind note`
+- journal: id `j_<아이디>_<날짜>`, `date market plan review lesson emo score`
+- settings: id `s_<아이디>`, `feeKR taxKR feeUS setups signals mistakes emotions`
+- candles: key `I|<야후심볼>|<날짜>` → `{base(분), off(초), bars:[[UTC초,o,h,l,c,v]]}`
+- 손익 계산은 평균단가 방식(`calc()`), 원화·달러 따로 집계.
+- 키 이름을 바꾸면 기존 시트 데이터와 내보내기(`exportJSON`의 guide)도 같이 맞출 것.
+
+## 서버 API (POST, text/plain JSON `{action, token, ...}` → `{ok, data | code, error}`)
+`ping login me logout passwd addUser resetPw list save(rec, meta, base) del search daily intraday export`
+- 로그인: 첫 로그인 = 관리자 생성. 비밀번호는 salt+SHA-256. 토큰은 Script Properties(90일).
+- 차트: 국내 일봉 네이버 `siseJson`, 그 외 야후 v8 chart. 브라우저에서 직접 호출은 CORS로 막혀서 반드시 서버 경유.
+
+## 작업 방식
+- 사용자는 개발자가 아님. 진행 메시지까지 모두 한국어로 쉽게. 짧고 실행 중심.
+- 확인은 로컬 테스트 서버로: preview `stock-journal-local`(포트 8091, `node dev/server.js`). 실제 데이터에 안 닿음. 모바일 크기로 확인.
+- `Code.gs`를 고치면 운영자가 앱스스크립트에 다시 붙여넣고 '새 버전'으로 재배포해야 함 → 꼭 알려 주기. 가능하면 서버는 덜 고치고 화면(`index.html`)에서 처리.
+- 저장소는 공개: 매매 데이터·내보낸 파일·비밀번호·토큰을 커밋하지 않기(`.gitignore` 확인).
+- 배포: `main`에 push → GitHub Pages(1~2분 뒤 반영). 커밋 메시지는 한국어로 짧게.
+
+## 앞으로 (운영자 계획)
+- 쌓인 '잘된 타점'(grade A, star, 근거 신호, 분봉 원본)을 분석해 AI가 타점을 제안하는 기능. 분석 재료는 설정 → 'AI 분석용 JSON' 내보내기 또는 서버 `export` 액션.

@@ -1,0 +1,6 @@
+# 저장소는 공개: 매매 데이터·내보낸 파일은 절대 올리지 않음
+dev/data/
+*.csv
+매매일지_*.json
+.claude/
+node_modules/
