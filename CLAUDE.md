@@ -11,7 +11,8 @@
 - `dev/make_icons.py`: 아이콘 PNG 생성(라이브러리 없이).
 
 ## 데이터 모양 (records 탭의 json, AI 타점 분석의 재료)
-- trade: `sym name mkt(KOSPI|KOSDAQ|KONEX|US) setup tags[] plan{stop,target,reason,conf,emo} review{follow,mistakes[],good,bad,next,score,done,at} star metrics{mfe,mae,after20} fills[]`
+- trade: `sym name mkt(KOSPI|KOSDAQ|KONEX|US) cat ref setup tags[] plan{stop,target,reason,conf,emo} review{follow,mistakes[],good,bad,next,score,done,at} star metrics{mfe,mae,after20} fills[]`
+  - `cat`: 공부 분류(남의 매매를 공부용으로 넣은 것, 예: '주덕'). 비어 있으면 본인 실전 매매. `ref`: 공부 기록 출처(글 제목·링크).
 - fill: `id side(B|S) date time(현지) price qty fee feeManual grade(A|B|C) tf(D|60|15|5|3|1) kind note src('ai'=AI 채팅으로 등록)`
 - journal: id `j_<아이디>_<날짜>`, `date market plan review lesson emo score`
 - settings: id `s_<아이디>`, `feeKR taxKR feeUS setups signals mistakes emotions`
@@ -37,6 +38,13 @@
 
 ## 화면 메모
 - 기록 보기 기본값은 '모두'(`S.who='all'`, 운영자 요청 2026-12-06). 수익률은 모두 합친 값 + '사람별' 표.
+- 공부 분류(2026-12-06): 위쪽 보기 선택의 '공부 (남의 매매)' 묶음에서 `S.who='cat:<이름>'`을 고르면 그 분류 매매만 보임(목록·수익률·일지 달력). '모두'·'내 기록'·사람별 보기에서는 `cat` 있는 매매가 빠짐(`visible()`). 분류 이름 목록은 설정 `cats`(기본 `['주덕']`) + 기록에 있는 분류.
+- 차트: 야후 국내 분봉은 15:00~15:30이 비어 있음(야후 쪽 한계). 데이터 밖 시각의 체결(장 막판·시간외)은 같은 날 가장 가까운 봉에 `(시각)`을 붙여 표시(`markersFor`).
+
+## 공부 기록 넣기 (주덕 등 남의 매매일지)
+- 운영자가 글 요약·차트 캡처를 주면 Claude가 JSON을 만들어 배포 앱 설정 → '기록 한꺼번에 넣기'에 붙여넣고 '확인하기' → 'N건 저장'. 형식: `{"trades":[{sym,name,mkt,cat,ref,setup,tags,plan,review,star,fills:[{side,date,time,price,qty,fee,grade,tf,kind,note}]}]}` (`importParse`). 같은 종목·분류·체결이 이미 있으면 건너뜀.
+- 브라우저 도구의 `form_input`은 JSON 글자를 거부함 → 칸을 누르고 `computer type`으로 입력.
+- 캡처의 B(빨강)=매수, S(파랑)=매도. 가격은 오른쪽 가격 눈금으로 읽고, 서버 `intraday`(로컬 테스트 서버로도 실제 시세 조회 가능)의 1분봉 범위 안에 들어가는 분으로 맞춤. 수량은 글에 없으면 표시 1개 = 1주, 추정한 값은 체결 메모에 '대략값'·'추정'이라고 적기. 포지션이 0이 되면 매매를 나눔(예: 돌파 매매 / 다음 날 꼬인 매매).
 
 ## 작업 방식
 - 사용자는 개발자가 아님. 진행 메시지까지 모두 한국어로 쉽게. 짧고 실행 중심.
