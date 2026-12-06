@@ -397,7 +397,7 @@ function header(title, o = {}) {
 function bindHeader() { const w = $('#whoSel'); if (w) w.onchange = () => { S.who = w.value; ls('sj_who', S.who); route(); }; }
 let navCount = 0;
 function goBack(fb) { if (navCount > 0) history.back(); else location.hash = fb; }
-function setNav(p) { $('#nav').style.display = S.user ? '' : 'none'; $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.p === p)); }
+function setNav(p) { $('#nav').style.display = S.user ? '' : 'none'; const an = $('#nav a[data-p="ai"]'); if (an) an.hidden = !S.ai; /* AI 탭은 키가 있을 때만(유료) */ $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.p === p)); }
 function modal(html) { const w = $('#modal'); w.innerHTML = `<div class="sheet" role="dialog">${html}</div>`; w.classList.add('on'); w.onclick = e => { if (e.target === w) closeModal(); }; document.body.classList.add('noscroll'); return w.firstElementChild; }
 function closeModal() { const w = $('#modal'); w.classList.remove('on'); w.innerHTML = ''; document.body.classList.remove('noscroll'); }
 function chips(path, options, val, multi) {
@@ -1274,8 +1274,8 @@ function renderSettings() {
         <label>처음 비밀번호<input id="nupw" type="text" autocomplete="off"></label>
         <button class="btn full" id="nub">계정 만들기</button>
         <p class="help">만든 아이디·비밀번호를 친구에게 알려 주고, 친구가 로그인한 뒤 설정에서 비밀번호를 바꾸게 하세요.</p></details></div>` : ''}
-    <div class="card"><h3>AI 기록</h3>
-      <p class="help" style="margin-top:0">${S.ai ? '연결됨 · Claude Opus 5.5' : S.server >= 2 ? 'AI 키가 아직 없어요. 관리자가 README의 <b>AI 기록 켜기</b>대로 키를 넣으면 켜져요.' : '서버 코드를 새 버전으로 바꿔야 AI를 쓸 수 있어요 (README <b>서버 코드를 고쳤을 때</b>).'}${S.aiUse && S.aiUse.n ? `<br>이번 달 사용 (모두 합계): ${S.aiUse.n}번 · 약 $${(+S.aiUse.usd).toFixed(2)}` : ''}</p></div>
+    ${S.ai ? `<div class="card"><h3>AI 기록</h3>
+      <p class="help" style="margin-top:0">연결됨 · Claude Opus 5.5 (쓴 만큼 요금)${S.aiUse && S.aiUse.n ? `<br>이번 달 사용 (모두 합계): ${S.aiUse.n}번 · 약 $${(+S.aiUse.usd).toFixed(2)}` : ''}</p></div>` : ''}
     <div class="card"><h3>수수료·세금 (자동 계산용)</h3>
       <div class="two"><label>국내 수수료 %<input data-bind="feeKR" data-num="1" inputmode="decimal" value="${esc(val('feeKR'))}"></label><label>국내 매도 세금 %<input data-bind="taxKR" data-num="1" inputmode="decimal" value="${esc(val('taxKR'))}"></label></div>
       <label>미국 수수료 %<input data-bind="feeUS" data-num="1" inputmode="decimal" value="${esc(val('feeUS'))}"></label>
