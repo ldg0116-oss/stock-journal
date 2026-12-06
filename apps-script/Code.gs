@@ -74,13 +74,13 @@ function handle_(req) {
     case 'passwd': return passwd_(me, req.old, req.pw);
     case 'addUser': return addUser_(me, req.id, req.pw, req.name);
     case 'resetPw': return resetPw_(me, req.id, req.pw);
-    case 'list': return list_();
+    case 'list': return list_(me);
     case 'save': return save_(me, req.rec, req.meta, req.base);
     case 'del': return del_(me, req.id);
     case 'search': return search_(req.q);
     case 'daily': return daily_(req.sym, req.mkt, req.from, req.to);
     case 'intraday': return intraday_(req.sym, req.mkt, req.from, req.to);
-    case 'export': return export_(req.candles);
+    case 'export': return export_(me, req.candles);
   }
   throw fail_('BAD', '알 수 없는 요청: ' + a);
 }
@@ -188,13 +188,15 @@ function resetPw_(me, id, pw) {
 }
 
 // ── 기록 (매매·일지·설정) ──
-function list_() {
+// me가 있으면 남의 공부 분류(cat) 매매는 빼고 돌려준다(공부 기록은 본인만 봄)
+function list_(me) {
   var out = [];
   rows_('records').forEach(function (r) {
     if (r[0] === '' || String(r[7]) === 'Y') return;
     try {
       var d = JSON.parse(r[8]);
       d.id = String(r[0]); d.owner = String(r[1]); d.type = String(r[2]); d.updated = Number(r[6]) || 0;
+      if (me && d.type === 'trade' && d.cat && d.owner !== me.id) return;
       out.push(d);
     } catch (e) { /* 깨진 줄은 건너뜀 */ }
   });
@@ -241,8 +243,8 @@ function del_(me, id) {
   return true;
 }
 
-function export_(withCandles) {
-  var out = { exportedAt: new Date().toISOString(), serverVersion: SERVER_VERSION, users: users_().map(pub_), records: list_() };
+function export_(me, withCandles) {
+  var out = { exportedAt: new Date().toISOString(), serverVersion: SERVER_VERSION, users: users_().map(pub_), records: list_(me) };
   if (withCandles) {
     out.candles = {};
     var sh = sheet_('candles'), n = sh.getLastRow();

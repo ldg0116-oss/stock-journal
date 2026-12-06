@@ -238,7 +238,7 @@ const DEF = {
   signals: ['거래량 급증', '전고점 돌파', '이평선 지지', '이평선 돌파', '지지선 확인', '저항선 돌파', '장대 양봉', '캔들 패턴', 'VWAP', '수급(외인·기관)', '재료·뉴스', '시장 강세'],
   mistakes: ['추격 매수', '손절 지연', '물타기', '조기 익절', '뇌동 매매', '비중 과다', '계획 없는 매매', '손절가 미설정', '잦은 매매'],
   emotions: ['평정', '자신감', '확신', '불안', '조급', '욕심', '공포', '복수심', '지루함'],
-  cats: ['주덕'] // 공부 분류: 남의 매매를 따로 모아 보는 이름(내 수익률에서 빠짐)
+  cats: [] // 공부 분류: 남의 매매를 따로 모아 보는 이름(내 수익률에서 빠짐, 본인만 보임)
 };
 const KINDS = { B: ['신규 진입', '추가 매수(불타기)', '물타기'], S: ['익절', '일부 익절', '손절', '추세 이탈', '시간 손절', '기타'] };
 const TFS = [1, 3, 5, 15, 30, 60];
@@ -341,7 +341,7 @@ function busyUI() { const a = document.activeElement; return $('#modal').classLi
 async function refresh(manual) {
   try {
     const [me, recs] = await Promise.all([api('me'), api('list')]);
-    S.user = me.user; S.users = me.users; S.recs = recs; S.ai = !!me.ai; S.aiUse = me.aiUse || null; S.server = me.server || 1; lastRefresh = Date.now(); cacheSave();
+    S.user = me.user; S.users = me.users; S.recs = recs.filter(r => !othersCat(r)); S.ai = !!me.ai; S.aiUse = me.aiUse || null; S.server = me.server || 1; lastRefresh = Date.now(); cacheSave();
     if (catSel() ? !allCats().includes(catSel()) : S.who !== 'me' && S.who !== 'all' && !S.users.some(u => u.id === S.who)) S.who = 'all';
     if (!busyUI()) route(); if (manual) toast('새로 불러왔어요');
   } catch (e) { if (e.code !== 'LOGIN') toast(e.message); }
@@ -390,12 +390,13 @@ function autoFee(side, price, qty, mkt) {
   return Math.floor(amt * num(cs.feeKR) / 100) + (side === 'S' ? Math.floor(amt * num(cs.taxKR) / 100) : 0);
 }
 function cfg() { const r = S.recs.find(x => x.type === 'settings' && S.user && x.owner === S.user.id) || {}; const o = { ...DEF }; for (const k in DEF) if (r[k] != null && r[k] !== '' && !(Array.isArray(r[k]) && !r[k].length)) o[k] = r[k]; return o; }
-// 공부 분류(cat): 남의 매매를 공부용으로 넣은 것. 그 분류를 골랐을 때만 보이고, 내 기록·수익률에서는 빠짐
+// 공부 분류(cat): 남의 매매를 공부용으로 넣은 것. 본인 것만, 그 분류를 골랐을 때만 보이고, 내 기록·수익률에서는 빠짐
 const catSel = () => (String(S.who).startsWith('cat:') ? S.who.slice(4) : '');
-const allCats = () => union(cfg().cats, S.recs.filter(r => r.type === 'trade' && r.cat).map(r => r.cat));
+const othersCat = r => r.type === 'trade' && !!r.cat && !!S.user && r.owner !== S.user.id; // 남의 공부 기록은 아예 안 씀(서버 v1 대비)
+const allCats = () => union(cfg().cats, S.recs.filter(r => r.type === 'trade' && r.cat && S.user && r.owner === S.user.id).map(r => r.cat));
 const visible = r => {
   const c = catSel();
-  if (c) return r.type === 'trade' && r.cat === c;
+  if (c) return r.type === 'trade' && r.cat === c && r.owner === S.user.id;
   if (r.type === 'trade' && r.cat) return false;
   return S.who === 'all' || (S.who === 'me' ? r.owner === S.user.id : r.owner === S.who);
 };
@@ -515,7 +516,7 @@ function drawTradeList() {
   const open = list.filter(x => x.c.status !== 'closed').sort((a, b) => (b.c.first || '9').localeCompare(a.c.first || '9'));
   const closed = list.filter(x => x.c.status === 'closed').sort((a, b) => b.c.last.localeCompare(a.c.last) || (b.t.updated || 0) - (a.t.updated || 0));
   let h = '';
-  if (!list.length) h = `<div class="empty">${S.recs.some(r => r.type === 'trade') && (f.q || f.only) ? '조건에 맞는 매매가 없어요.' : '아직 기록이 없어요.<br><br><b>+ 새 매매</b>로 첫 매수를 기록해 보세요.'}${!catSel() && !f.q && !f.only && S.recs.some(r => r.type === 'trade' && r.cat) ? '<br><br>공부 기록은 오른쪽 위에서 <b>📚 분류</b>를 고르면 보여요.' : ''}</div>`;
+  if (!list.length) h = `<div class="empty">${S.recs.some(r => r.type === 'trade') && (f.q || f.only) ? '조건에 맞는 매매가 없어요.' : '아직 기록이 없어요.<br><br><b>+ 새 매매</b>로 첫 매수를 기록해 보세요.'}${!catSel() && !f.q && !f.only && S.recs.some(r => r.type === 'trade' && r.cat && r.owner === S.user.id) ? '<br><br>공부 기록은 오른쪽 위에서 <b>📚 분류</b>를 고르면 보여요.' : ''}</div>`;
   if (open.length) h += `<h2 class="sec">보유 중 · ${open.length}</h2>` + open.map(tradeItem).join('');
   if (closed.length) h += `<h2 class="sec">청산 · ${closed.length}</h2>` + closed.slice(0, S.tlimit).map(tradeItem).join('') + (closed.length > S.tlimit ? `<button class="btn full" onclick="S.tlimit+=100;drawTradeList()">더 보기 (${closed.length - S.tlimit})</button>` : '');
   $('#tlist').innerHTML = h;
@@ -614,7 +615,7 @@ function renderTrade(id) {
   </section>
   <section class="card"><fieldset ${own ? '' : 'disabled'}>
     <h3>매수 계획·근거</h3>
-    <div class="lbl">분류 <small>— 남의 매매를 공부용으로 넣을 때만 (고르면 내 수익률에서 빠져요)</small></div>${chips('cat', union(cs.cats, [t.cat]), t.cat || '', false)}
+    <div class="lbl">분류 <small>— 남의 매매를 공부용으로 넣을 때만 (고르면 내 수익률에서 빠져요)</small></div>${chips('cat', union(allCats(), [t.cat]), t.cat || '', false)}
     <label id="refWrap" ${t.cat ? '' : 'hidden'}>출처 <small>(글 제목·링크)</small><input data-bind="ref" value="${esc(t.ref || '')}"></label>
     <div class="lbl">셋업</div>${chips('setup', union(cs.setups, [t.setup]), t.setup, false)}
     <div class="lbl">근거 신호 <small>(여러 개 선택)</small></div>${chips('tags', union(cs.signals, t.tags), t.tags, true)}
@@ -1404,7 +1405,7 @@ async function exportJSON() {
   const b = $('#exj'); b.disabled = true; b.textContent = '만드는 중…';
   try {
     await flushSave();
-    const d = await api('export', { candles: true });
+    const d = await api('export', { candles: true }); d.records = d.records.filter(r => !othersCat(r));
     const trades = d.records.filter(r => r.type === 'trade').map(t => { const c = calc(t); return { ...t, calc: { status: c.status, position: c.pos, avgBuy: c.avgBuy, avgSell: c.avgSell, realized: c.realized, returnPct: c.ret, R: c.R, plannedRR: c.plannedRR, holdDays: c.hold, firstDate: c.first, lastDate: c.last, entryGrade: c.grade, entryTime: c.entryTime, fees: c.fees, currency: c.cur } }; });
     const out = {
       schema: 'stock-journal/1', exportedAt: d.exportedAt,
@@ -1432,7 +1433,7 @@ function exportCSV() {
 // ── 시작 ──
 (function boot() {
   if (S.token) {
-    try { const c = JSON.parse(ls('sj_cache') || 'null'); if (c && c.user) { S.user = c.user; S.users = c.users || []; S.recs = c.recs || []; S.ai = c.ai; S.aiUse = c.aiUse || null; S.server = c.server || 0; } } catch (e) { }
+    try { const c = JSON.parse(ls('sj_cache') || 'null'); if (c && c.user) { S.user = c.user; S.users = c.users || []; S.recs = (c.recs || []).filter(r => !othersCat(r)); S.ai = c.ai; S.aiUse = c.aiUse || null; S.server = c.server || 0; } } catch (e) { }
     route(); refresh();
   } else route();
 })();
