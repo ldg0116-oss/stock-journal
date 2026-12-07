@@ -174,6 +174,17 @@ details.manual summary{color:var(--muted);cursor:pointer}
 .imprev .u{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
 .imprev .u .muted{flex-basis:100%}
 .catnote{margin:0 0 10px;padding:8px 10px;border:1px solid var(--line);border-radius:10px}
+details.board>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;font-weight:700;font-size:15.5px}
+details.board>summary::-webkit-details-marker{display:none}
+details.board>summary::after{content:'▾';margin-left:auto;color:var(--muted);transition:transform .15s}
+details.board:not([open])>summary::after{transform:rotate(-90deg)}
+details.board[open]>summary{margin-bottom:10px}
+details.board.plan{border-color:rgba(139,123,255,.45)}
+.plantext{font-size:14.5px;line-height:1.6;margin:0}
+.plantext .ph{color:#fff}
+.brow{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px}
+ul.beliefs{margin:0;padding:0;list-style:none}
+ul.beliefs li{border-left:3px solid var(--acc);background:rgba(139,123,255,.07);border-radius:0 9px 9px 0;padding:8px 11px;margin:0 0 6px;font-size:14.5px;line-height:1.5}
 .refline{margin:4px 0 2px;word-break:break-all}
 .refline a{color:var(--acc)}
 .help{font-size:13px;color:var(--muted);line-height:1.6;margin:6px 0 0}
@@ -491,15 +502,56 @@ function renderLogin() {
   };
 }
 
+// ── 첫 화면 게시판: 다가올 매매 계획 + 투자 신념 (내 것만, 운영자 요청 2026-12-07) ──
+function nextTradeDay(d) { do { d = addDays(d, 1); } while ([0, 6].includes(new Date(d + 'T00:00:00Z').getUTCDay())); return d; }
+// 계획이 있는 내 일지 중: 가장 가까운 미래(다음 거래일 계획) → 오늘 → 가장 최근 지난 계획
+function boardPlan() {
+  const T = today(), js = S.recs.filter(r => r.type === 'journal' && r.owner === S.user.id && String(r.plan || '').trim()).sort((a, b) => a.date.localeCompare(b.date));
+  return js.find(j => j.date > T) || js.find(j => j.date === T) || js[js.length - 1] || null;
+}
+const myBeliefs = () => String((S.recs.find(r => r.id === 's_' + S.user.id) || {}).beliefs || '').trim();
+const planHTML = s => String(s).trim().split('\n').map(l => /^\s*■/.test(l) ? `<b class="ph">${esc(l.replace(/^\s*■\s*/, ''))}</b>` : esc(l)).join('\n');
+function boardHTML() {
+  if (catSel()) return '';
+  const T = today(), p = boardPlan(), b = myBeliefs(), now = new Date();
+  const writeDay = now.getHours() >= 15 || [0, 6].includes(now.getDay()) ? nextTradeDay(T) : T; // 장 끝난 뒤·주말엔 다음 거래일 계획
+  const open = k => (ls('sj_b' + k) === '0' ? '' : 'open');
+  const tag = !p ? '' : p.date === T ? '<span class="badge open">오늘</span>' : p.date > T ? `<span class="badge ok">${p.date === nextTradeDay(T) ? '다음 거래일' : '앞으로'}</span>` : '<span class="badge">지난 계획</span>';
+  const btns = (p ? `<a class="btn sm" href="#/journal/${p.date}">계획 고치기</a>` : '') + (!p || p.date < writeDay ? `<a class="btn sm primary" href="#/journal/${writeDay}">＋ ${md(writeDay)} 계획 쓰기</a>` : '');
+  const items = b.split('\n').map(l => l.replace(/^\s*[-•·*]\s*/, '').trim()).filter(Boolean);
+  return `<details class="card board plan" data-b="plan" ${open('plan')}><summary>📌 ${p ? mdw(p.date) + ' 매매 계획' : '매매 계획'} ${tag}</summary>
+      ${p ? `<p class="ro plantext">${planHTML(p.plan)}</p>` : '<p class="help" style="margin:0">일지의 <b>오늘의 계획·원칙</b>에 쓴 계획이 여기 맨 위에 보여요.</p>'}
+      <div class="brow">${btns}</div></details>
+    <details class="card board" data-b="belief" ${open('belief')}><summary>💡 투자 신념</summary>
+      <div id="bview">${items.length ? `<ul class="beliefs">${items.map(l => `<li>${esc(l)}</li>`).join('')}</ul>` : '<p class="help" style="margin:0">지키고 싶은 원칙·좋은 말을 적어 두면 첫 화면에 늘 보여요.</p>'}
+        <div class="brow"><button class="btn sm" id="bedit">${items.length ? '고치기' : '＋ 적기'}</button></div></div>
+      <div id="bform" hidden><textarea id="btext" rows="6" placeholder="한 줄에 하나씩 적어 주세요">${esc(b)}</textarea>
+        <div class="brow"><button class="btn sm" id="bcancel">취소</button><button class="btn sm primary" id="bsave">저장</button></div></div></details>`;
+}
+function bindBoard() {
+  $$('details.board').forEach(d => d.addEventListener('toggle', () => ls('sj_b' + d.dataset.b, d.open ? '1' : '0')));
+  const e = $('#bedit'); if (!e) return;
+  e.onclick = () => { $('#bview').hidden = true; $('#bform').hidden = false; $('#btext').focus(); };
+  $('#bcancel').onclick = () => { $('#btext').value = myBeliefs(); $('#bform').hidden = true; $('#bview').hidden = false; };
+  $('#bsave').onclick = async () => {
+    const btn = $('#bsave'); btn.disabled = true; btn.textContent = '저장 중…';
+    const id = 's_' + S.user.id, cur = S.recs.find(r => r.id === id), rec = cur ? clone(cur) : { id, type: 'settings', owner: S.user.id, updated: 0 };
+    rec.beliefs = $('#btext').value.trim();
+    try { await saveRec(rec); toast('투자 신념을 저장했어요'); $('#btext').blur(); route(); }
+    catch (er) { toast(er.message); btn.disabled = false; btn.textContent = '저장'; }
+  };
+}
+
 // ── 매매 목록 ──
 function renderTrades() {
   app().innerHTML = header('매매 기록', { refresh: 1 }) + `<main>
+    ${boardHTML()}
     <div class="toolbar"><input id="tq" type="search" placeholder="종목·셋업·태그 검색" value="${esc(S.tf.q)}"><button class="btn primary" onclick="newTrade()">+ 새 매매</button></div>
     ${catSel() ? `<p class="help catnote">📚 <b>${esc(catSel())}</b> — 공부용으로 넣은 남의 매매예요. 내 수익률에는 안 들어가요.</p>` : ''}
     <div class="chips filters" id="tfil"></div>
     <div id="tlist"></div></main>`;
   $('#tq').oninput = e => { S.tf.q = e.target.value; drawTradeList(); };
-  drawTradeList();
+  bindBoard(); drawTradeList();
 }
 function drawTradeList() {
   const f = S.tf, me = S.user.id;
@@ -1058,6 +1110,8 @@ function renderDay(date) {
     ${!showMine && !others.length ? '<div class="empty">이 날 일지가 없어요.</div>' : ''}
   </main>`;
   bindEditor($('main'));
+  const grow = t => { t.style.height = 'auto'; t.style.height = t.scrollHeight + 2 + 'px'; }; // 일지 칸이 글 길이만큼 늘어나게
+  $$('main textarea').forEach(t => { grow(t); t.addEventListener('input', () => grow(t)); });
   setSaveState(j._dirty ? '저장 대기…' : '');
 }
 
