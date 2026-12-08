@@ -410,7 +410,7 @@ function cfg() { const r = S.recs.find(x => x.type === 'settings' && S.user && x
 // 공부 분류(cat): 남의 매매를 공부용으로 넣은 것. 본인 것만, 그 분류를 골랐을 때만 보이고, 내 기록·수익률에서는 빠짐
 const catSel = () => (String(S.who).startsWith('cat:') ? S.who.slice(4) : '');
 const othersCat = r => !!r.cat && !!S.user && r.owner !== S.user.id; // 남의 공부 기록(매매·노트)은 아예 안 씀(서버 v1 대비)
-const allCats = () => union(cfg().cats, S.recs.filter(r => r.type === 'trade' && r.cat && S.user && r.owner === S.user.id).map(r => r.cat));
+const allCats = () => union(cfg().cats, S.recs.filter(r => (r.type === 'trade' || r.type === 'journal') && r.cat && S.user && r.owner === S.user.id).map(r => r.cat)); // 노트만 있는 분류(예: 버리)도 보기 목록에 나옴
 const visible = r => {
   const c = catSel();
   if (c) return r.type === 'trade' && r.cat === c && r.owner === S.user.id;
