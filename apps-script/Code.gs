@@ -188,7 +188,7 @@ function resetPw_(me, id, pw) {
 }
 
 // ── 기록 (매매·일지·설정) ──
-// me가 있으면 남의 공부 분류(cat) 매매는 빼고 돌려준다(공부 기록은 본인만 봄)
+// me가 있으면 남의 공부 분류(cat) 기록(매매·노트)은 빼고 돌려준다(공부 기록은 본인만 봄)
 function list_(me) {
   var out = [];
   rows_('records').forEach(function (r) {
@@ -196,7 +196,7 @@ function list_(me) {
     try {
       var d = JSON.parse(r[8]);
       d.id = String(r[0]); d.owner = String(r[1]); d.type = String(r[2]); d.updated = Number(r[6]) || 0;
-      if (me && d.type === 'trade' && d.cat && d.owner !== me.id) return;
+      if (me && d.cat && d.owner !== me.id) return;
       out.push(d);
     } catch (e) { /* 깨진 줄은 건너뜀 */ }
   });

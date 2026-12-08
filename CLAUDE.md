@@ -13,8 +13,10 @@
 ## 데이터 모양 (records 탭의 json, AI 타점 분석의 재료)
 - trade: `sym name mkt(KOSPI|KOSDAQ|KONEX|US) cat ref setup tags[] plan{stop,target,reason,conf,emo} review{follow,mistakes[],good,bad,next,score,done,at} star metrics{mfe,mae,after20} fills[]`
   - `cat`: 공부 분류(남의 매매를 공부용으로 넣은 것, 예: '주덕'). 비어 있으면 본인 실전 매매. `ref`: 공부 기록 출처(글 제목·링크).
+  - `study`(공부 매매만): `{v:1, pattern, rows:[[이름, 값]], f:{숫자 특징}}` = 첫 매수 시점의 전일·당일 수급(외국인·기관·개인), 등락·갭, 당일 범위 내 위치, 5·20·60일선 대비, 거래량 배수, 연속 상승·하락, 20일 고점 대비, 결과. 화면은 매매 화면의 '📊 타점 당시 상황' 카드(`studyHTML`).
 - fill: `id side(B|S) date time(현지) price qty fee feeManual grade(A|B|C) tf(D|60|15|5|3|1) kind note src('ai'=AI 채팅으로 등록)`
 - journal: id `j_<아이디>_<날짜>`, `date market plan review lesson emo score`
+  - 공부 분류 노트: id `jc_<아이디>_<분류>_<날짜>`, `cat date note`. 분류별 학습 정리는 id `jc_<아이디>_<분류>_learn`, `kind:'learn'`. 일반 일지·달력에는 안 나오고 분류 보기 맨 위(🧠 학습 정리, 📒 노트)에만 나옴(`catBoardHTML`).
 - settings: id `s_<아이디>`, `feeKR taxKR feeUS setups signals mistakes emotions`
 - candles: key `I|<야후심볼>|<날짜>` → `{base(분), off(초), bars:[[UTC초,o,h,l,c,v]]}`
 - 손익 계산은 평균단가 방식(`calc()`), 원화·달러 따로 집계.
@@ -40,13 +42,15 @@
 - 첫 화면(매매 목록) 맨 위 게시판(2026-12-07, 운영자 요청): 📌 매매 계획 = 내 일지 `plan` 중 가장 가까운 미래 날짜 → 오늘 → 가장 최근(`boardPlan`), '■'로 시작하는 줄은 굵게. 💡 투자 신념 = 내 설정 기록의 `beliefs`(한 줄에 하나, 첫 화면에서 바로 고침). 접힘 상태는 localStorage `sj_bplan`·`sj_bbelief`. 일지 칸은 글 길이만큼 자동으로 늘어남.
 - 기록 보기 기본값은 '모두'(`S.who='all'`, 운영자 요청 2026-12-06). 수익률은 모두 합친 값 + '사람별' 표.
 - 공부 분류(2026-12-06): 위쪽 보기 선택의 '공부 (남의 매매)' 묶음에서 `S.who='cat:<이름>'`을 고르면 그 분류 매매만 보임(목록·수익률·일지 달력). '모두'·'내 기록'·사람별 보기에서는 `cat` 있는 매매가 빠짐(`visible()`). 분류 이름 목록은 설정 `cats`(기본 `[]`) + 내 기록에 있는 분류(`allCats()`).
-- 공부 분류는 **본인만 봄**(운영자 결정 2026-12-07, 나머지 기록·일지는 서로 공유). 화면은 불러올 때 남의 `cat` 매매를 버림(`othersCat()`: `refresh`·캐시·JSON 내보내기). 서버 v2는 `list_(me)`·`export_(me)`에서 아예 안 보냄 → 서버를 새 버전으로 배포해야 완전히 숨겨짐(v1은 데이터는 보내고 화면만 숨김).
+- 공부 분류는 **본인만 봄**(운영자 결정 2026-12-07, 나머지 기록·일지는 서로 공유). 화면은 불러올 때 남의 `cat` 매매를 버림(`othersCat()`: `refresh`·캐시·JSON 내보내기). 공부 노트(`type:'journal'`+`cat`)도 같음. 서버 v2는 `list_(me)`·`export_(me)`에서 아예 안 보냄 → 서버를 새 버전으로 배포해야 완전히 숨겨짐(v1은 데이터는 보내고 화면만 숨김).
 - 매매 화면 차트 기본(2026-12-06): 보유 중 = 일봉. 청산했고 체결 시각이 있으면 3분봉 타점 + 아래에 일봉(`#chart2`, `drawDaily2`). `CH.reset`.
 - 차트: 야후 국내 분봉은 15:00~15:30이 비어 있음(야후 쪽 한계). 데이터 밖 시각의 체결(장 막판·시간외)은 같은 날 가장 가까운 봉에 `(시각)`을 붙여 표시(`markersFor`).
 
 ## 공부 기록 넣기 (주덕 등 남의 매매일지)
 - 운영자가 글 요약·차트 캡처를 주면 Claude가 JSON을 만들어 배포 앱 설정 → '기록 한꺼번에 넣기'에 붙여넣고 '확인하기' → 'N건 저장'. 형식: `{"trades":[{sym,name,mkt,cat,ref,setup,tags,plan,review,star,fills:[{side,date,time,price,qty,fee,grade,tf,kind,note}]}]}` (`importParse`). 같은 종목·분류·체결이 이미 있으면 건너뜀.
 - 브라우저 도구의 `form_input`은 JSON 글자를 거부함 → 칸을 누르고 `computer type`으로 입력.
+- 수급(외국인·기관·개인 순매수 수량, 날짜별)은 네이버 `https://m.stock.naver.com/api/stock/<종목코드>/trend?pageSize=10`(JSON: `bizdate foreignerPureBuyQuant organPureBuyQuant individualPureBuyQuant`). 일봉·분봉은 로컬 테스트 서버의 `daily`·`intraday`로 받아 `study` 특징을 계산.
+- 공부 데이터(남의 유료 글 내용)는 공개 저장소에 넣지 않음. 계산 스크립트·원본도 저장소 밖에 둠.
 - 캡처의 B(빨강)=매수, S(파랑)=매도. 가격은 오른쪽 가격 눈금으로 읽고, 서버 `intraday`(로컬 테스트 서버로도 실제 시세 조회 가능)의 1분봉 범위 안에 들어가는 분으로 맞춤. 수량은 글에 없으면 표시 1개 = 1주, 추정한 값은 체결 메모에 '대략값'·'추정'이라고 적기. 포지션이 0이 되면 매매를 나눔(예: 돌파 매매 / 다음 날 꼬인 매매).
 
 ## 작업 방식
