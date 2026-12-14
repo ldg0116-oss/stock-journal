@@ -24,9 +24,9 @@
 
 ## 서버 API (POST, text/plain JSON `{action, token, ...}` → `{ok, data | code, error}`)
 `ping login me logout passwd addUser resetPw list save(rec, meta, base) del search daily intraday export ai(text, images, ctx, history)`
-- 로그인: 첫 로그인 = 관리자 생성. 비밀번호는 salt+SHA-256. 토큰은 Script Properties(90일). 각자 계정 유지(운영자 결정, 2026-12-06).
+- 로그인: 첫 로그인 = 관리자 생성. 관리자는 `users` 탭 '관리자' 칸이 `Y`(2026-12-14부터 운영자 동근·식장가 둘 다 관리자: 계정 만들기·비번 초기화·공부 분류 같이 보기). 비밀번호는 salt+SHA-256. 토큰은 Script Properties(90일). 각자 계정 유지(운영자 결정, 2026-12-06).
 - 차트: 국내 일봉 네이버 `siseJson`, 그 외 야후 v8 chart. 브라우저에서 직접 호출은 CORS로 막혀서 반드시 서버 경유.
-- `me`는 `ai`(키 있음), `aiUse`(이번 달 사용 `{n, usd}`, Script Properties `aiuse:YYYY-MM`), `server`(SERVER_VERSION, 지금 2)도 돌려줌. 화면은 `server`가 2 미만이면 '서버 새 버전 필요' 안내.
+- `me`는 `ai`(키 있음), `aiUse`(이번 달 사용 `{n, usd}`, Script Properties `aiuse:YYYY-MM`), `server`(SERVER_VERSION, 지금 3)도 돌려줌. 화면은 `server`가 2 미만이면 '서버 새 버전 필요' 안내.
 
 ## AI 기록 (화면 `#/ai`, 서버 `ai_`)
 - 모델 `claude-opus-5-5`(운영자가 고름). 키는 Script Properties `ANTHROPIC_API_KEY`(운영자가 직접 넣음, 코드·저장소·대화에 쓰지 않기). 하루 한도 `AI_DAILY`(사람당 100).
@@ -42,9 +42,17 @@
 - 첫 화면(매매 목록) 맨 위 게시판(2026-12-07, 운영자 요청): 📌 매매 계획 = 내 일지 `plan` 중 가장 가까운 미래 날짜 → 오늘 → 가장 최근(`boardPlan`), '■'로 시작하는 줄은 굵게. 💡 투자 신념 = 내 설정 기록의 `beliefs`(한 줄에 하나, 첫 화면에서 바로 고침). 접힘 상태는 localStorage `sj_bplan`·`sj_bbelief`. 일지 칸은 글 길이만큼 자동으로 늘어남.
 - 기록 보기 기본값은 '모두'(`S.who='all'`, 운영자 요청 2026-12-06). 수익률은 모두 합친 값 + '사람별' 표.
 - 공부 분류(2026-12-06): 위쪽 보기 선택의 '공부 (남의 매매)' 묶음에서 `S.who='cat:<이름>'`을 고르면 그 분류 매매만 보임(목록·수익률·일지 달력). '모두'·'내 기록'·사람별 보기에서는 `cat` 있는 매매가 빠짐(`visible()`). 분류 이름 목록은 설정 `cats`(기본 `[]`) + 내 기록에 있는 분류(`allCats()`).
-- 공부 분류는 **본인만 봄**(운영자 결정 2026-12-07, 나머지 기록·일지는 서로 공유). 화면은 불러올 때 남의 `cat` 매매를 버림(`othersCat()`: `refresh`·캐시·JSON 내보내기). 공부 노트(`type:'journal'`+`cat`)도 같음. 서버 v2는 `list_(me)`·`export_(me)`에서 아예 안 보냄 → 서버를 새 버전으로 배포해야 완전히 숨겨짐(v1은 데이터는 보내고 화면만 숨김).
+- 공부 분류는 **본인 + 관리자가 봄**(운영자 결정 2026-12-14. 그 전 2026-12-07에는 본인만). 관리자가 아닌 사람은 불러올 때 남의 `cat` 매매·노트를 버림(`othersCat()`: `refresh`·캐시·JSON 내보내기). 관리자는 분류 보기에서 남의 공부 매매·노트·학습 정리를 **보기 전용**으로 봄(노트에 이름 표시, 고치기는 본인 것만 — 서버 `save_`·`del_`이 주인만 허용). 서버 v3은 `list_(me)`·`export_(me)`에서 관리자가 아니면 남의 `cat` 기록을 안 보냄(v2는 관리자에게도 안 보냄 → v2가 배포돼 있으면 v3으로 재배포해야 같이 보임, v1은 다 보내고 화면이 거름).
 - 매매 화면 차트 기본(2026-12-06): 보유 중 = 일봉. 청산했고 체결 시각이 있으면 3분봉 타점 + 아래에 일봉(`#chart2`, `drawDaily2`). `CH.reset`.
 - 차트: 야후 국내 분봉은 15:00~15:30이 비어 있음(야후 쪽 한계). 데이터 밖 시각의 체결(장 막판·시간외)은 같은 날 가장 가까운 봉에 `(시각)`을 붙여 표시(`markersFor`).
+
+## JAI (2026-12-14, 운영자 요청)
+- 주덕 타점·관점 학습 정리(`jc_ldg0116_주덕_learn`의 ①~⑤, 체크리스트)를 기준으로, 장이 끝날 때마다 다음 거래일에 볼 종목·구간·근거를 적고 전날 후보를 그날 결과와 대조하는 기록. 매수 추천이 아니라 '배운 기준에 맞는 자리인지' 점검(투자 자문 아님 → 글에도 그렇게 적음).
+- 저장: 공부 분류 `JAI`의 노트. 날짜별 `jc_ldg0116_JAI_<작성일>`(`cat:'JAI', date, note`), 기준·검증 기록 `jc_ldg0116_JAI_learn`(`kind:'learn'`). 주인은 운영자, 관리자끼리 같이 봄.
+- 화면: 첫 화면 게시판 맨 위 🤖 JAI 카드(가장 최근 노트의 '■ 후보'까지만, `jaiShort`) → '전체 보기'는 분류 보기 `cat:JAI`(🧠 기준·검증 기록, 📒 노트). 분류 이름 상수 `JAI`.
+- 계산: `private/jai/jai.js`(저장소 밖·git 제외, 네이버 공개 시세만 사용, 키 없음). `node jai.js [--watch "종목,종목"]` → 초안과 `out/jai_<날짜>.json`, `node jai.js --rows` → 시트에 넣을 행(`out/opinion_<날짜>.txt`가 있으면 'JAI 의견'으로 붙임). 상태: `watch.json`(관심 종목, 주덕 매매 종목은 `core`), `state/cand_<날짜>.json`(다음 날 대조용), `state/track.json`(누적 성적).
+- 매일 실행: Claude 앱 예약 작업 `jai-daily`(평일 16:10). 앱이 켜져 있어야 돎. 시트에는 Google Sheets 커넥터로 씀(새 행은 append, 있던 행은 수정시각 확인 뒤 update).
+- 기준을 고칠 때는 `jai.js`의 `classify`·`score`와 노트 안 '고르는 기준' 글을 같이 고침. 주덕 타점이 새로 오면 주덕 학습 정리를 먼저 고치고 JAI 기준에 반영.
 
 ## 공부 기록 넣기 (주덕 등 남의 매매일지)
 - 운영자가 글 요약·차트 캡처를 주면 Claude가 JSON을 만들어 배포 앱 설정 → '기록 한꺼번에 넣기'에 붙여넣고 '확인하기' → 'N건 저장'. 형식: `{"trades":[{sym,name,mkt,cat,ref,setup,tags,plan,review,star,fills:[{side,date,time,price,qty,fee,grade,tf,kind,note}]}]}` (`importParse`). 같은 종목·분류·체결이 이미 있으면 건너뜀.

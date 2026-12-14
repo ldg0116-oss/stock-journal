@@ -10,7 +10,7 @@
  * [코드를 고친 뒤] 붙여넣기 → 저장 → 배포 → 배포 관리 → 연필 → 버전: 새 버전 → 배포 (URL은 그대로)
  */
 
-var SERVER_VERSION = 2;
+var SERVER_VERSION = 3;
 var TOKEN_DAYS = 90;
 // AI 기록: 키는 [프로젝트 설정 → 스크립트 속성]의 ANTHROPIC_API_KEY에 넣는다(코드·저장소에 넣지 않기)
 var AI_MODEL = 'claude-opus-5-5';
@@ -188,7 +188,7 @@ function resetPw_(me, id, pw) {
 }
 
 // ── 기록 (매매·일지·설정) ──
-// me가 있으면 남의 공부 분류(cat) 기록(매매·노트)은 빼고 돌려준다(공부 기록은 본인만 봄)
+// me가 있으면 남의 공부 분류(cat) 기록(매매·노트)은 빼고 돌려준다. 단 관리자는 같이 본다(공부 기록은 본인 + 관리자가 봄, 운영자 결정 2026-12-14)
 function list_(me) {
   var out = [];
   rows_('records').forEach(function (r) {
@@ -196,7 +196,7 @@ function list_(me) {
     try {
       var d = JSON.parse(r[8]);
       d.id = String(r[0]); d.owner = String(r[1]); d.type = String(r[2]); d.updated = Number(r[6]) || 0;
-      if (me && d.cat && d.owner !== me.id) return;
+      if (me && d.cat && d.owner !== me.id && !me.admin) return;
       out.push(d);
     } catch (e) { /* 깨진 줄은 건너뜀 */ }
   });

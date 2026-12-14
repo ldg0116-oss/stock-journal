@@ -180,6 +180,7 @@ details.board>summary::after{content:'▾';margin-left:auto;color:var(--muted);t
 details.board:not([open])>summary::after{transform:rotate(-90deg)}
 details.board[open]>summary{margin-bottom:10px}
 details.board.plan{border-color:rgba(139,123,255,.45)}
+details.board.jai{border-color:rgba(52,199,150,.5)}
 .plantext{font-size:14.5px;line-height:1.6;margin:0}
 .plantext .ph{color:#fff}
 .brow{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px}
@@ -407,13 +408,14 @@ function autoFee(side, price, qty, mkt) {
   return Math.floor(amt * num(cs.feeKR) / 100) + (side === 'S' ? Math.floor(amt * num(cs.taxKR) / 100) : 0);
 }
 function cfg() { const r = S.recs.find(x => x.type === 'settings' && S.user && x.owner === S.user.id) || {}; const o = { ...DEF }; for (const k in DEF) if (r[k] != null && r[k] !== '' && !(Array.isArray(r[k]) && !r[k].length)) o[k] = r[k]; return o; }
-// 공부 분류(cat): 남의 매매를 공부용으로 넣은 것. 본인 것만, 그 분류를 골랐을 때만 보이고, 내 기록·수익률에서는 빠짐
+// 공부 분류(cat): 남의 매매를 공부용으로 넣은 것. 그 분류를 골랐을 때만 보이고, 내 기록·수익률에서는 빠짐. 본인 + 관리자가 같이 봄(운영자 결정 2026-12-14)
+const JAI = 'JAI'; // 장 마감 뒤 Claude가 주덕 학습 기준으로 다음 거래일 후보·근거를 적는 분류(노트만 있음)
 const catSel = () => (String(S.who).startsWith('cat:') ? S.who.slice(4) : '');
-const othersCat = r => !!r.cat && !!S.user && r.owner !== S.user.id; // 남의 공부 기록(매매·노트)은 아예 안 씀(서버 v1 대비)
-const allCats = () => union(cfg().cats, S.recs.filter(r => (r.type === 'trade' || r.type === 'journal') && r.cat && S.user && r.owner === S.user.id).map(r => r.cat)); // 노트만 있는 분류(예: 버리)도 보기 목록에 나옴
+const othersCat = r => !!r.cat && !!S.user && r.owner !== S.user.id && !S.user.admin; // 관리자가 아니면 남의 공부 기록(매매·노트)은 아예 안 씀(옛 서버 대비)
+const allCats = () => union(cfg().cats, S.recs.filter(r => (r.type === 'trade' || r.type === 'journal') && r.cat).map(r => r.cat)); // 노트만 있는 분류(예: 버리)도 보기 목록에 나옴
 const visible = r => {
   const c = catSel();
-  if (c) return r.type === 'trade' && r.cat === c && r.owner === S.user.id;
+  if (c) return r.type === 'trade' && r.cat === c;
   if (r.cat) return false; // 공부 매매·공부 노트는 분류 보기에서만
   return S.who === 'all' || (S.who === 'me' ? r.owner === S.user.id : r.owner === S.who);
 };
@@ -426,7 +428,7 @@ const app = () => $('#app');
 function header(title, o = {}) {
   const others = S.users.filter(u => u.id !== S.user.id), cats = allCats();
   const opt = (v, l) => `<option value="${esc(v)}" ${S.who === v ? 'selected' : ''}>${esc(l)}</option>`;
-  const who = !o.noWho && (others.length || cats.length) ? `<select id="whoSel" class="who">${[['all', '모두'], ['me', '내 기록'], ...others.map(u => [u.id, u.name + ' 기록'])].map(([v, l]) => opt(v, l)).join('')}${cats.length ? `<optgroup label="공부 (남의 매매)">${cats.map(c => opt('cat:' + c, '📚 ' + c)).join('')}</optgroup>` : ''}</select>` : '';
+  const who = !o.noWho && (others.length || cats.length) ? `<select id="whoSel" class="who">${[['all', '모두'], ['me', '내 기록'], ...others.map(u => [u.id, u.name + ' 기록'])].map(([v, l]) => opt(v, l)).join('')}${cats.length ? `<optgroup label="공부 (남의 매매)">${cats.map(c => opt('cat:' + c, (c === JAI ? '🤖 ' : '📚 ') + c)).join('')}</optgroup>` : ''}</select>` : '';
   return `<header class="top">${o.back ? `<button class="icon" onclick="goBack('${o.back}')" aria-label="뒤로">‹</button>` : ''}<h1>${title}</h1>${o.right || ''}${who}${o.refresh ? '<button class="ibtn" onclick="refresh(true)" aria-label="새로고침">↻</button>' : ''}</header>`;
 }
 function bindHeader() { const w = $('#whoSel'); if (w) w.onchange = () => { S.who = w.value; ls('sj_who', S.who); route(); }; }
@@ -517,6 +519,7 @@ function boardPlan() {
 }
 const myBeliefs = () => String((S.recs.find(r => r.id === 's_' + S.user.id) || {}).beliefs || '').trim();
 const planHTML = s => String(s).trim().split('\n').map(l => /^\s*■/.test(l) ? `<b class="ph">${esc(l.replace(/^\s*■\s*/, ''))}</b>` : esc(l)).join('\n');
+const jaiShort = t => { const a = t.indexOf('\n■ 후보'), b = a < 0 ? -1 : t.indexOf('\n■ ', a + 1); return b < 0 ? t : t.slice(0, b); }; // 첫 화면에는 후보까지만
 function boardHTML() {
   if (catSel()) return catBoardHTML(catSel());
   const T = today(), p = boardPlan(), b = myBeliefs(), now = new Date();
@@ -525,7 +528,11 @@ function boardHTML() {
   const tag = !p ? '' : p.date === T ? '<span class="badge open">오늘</span>' : p.date > T ? `<span class="badge ok">${p.date === nextTradeDay(T) ? '다음 거래일' : '앞으로'}</span>` : '<span class="badge">지난 계획</span>';
   const btns = (p ? `<a class="btn sm" href="#/journal/${p.date}">계획 고치기</a>` : '') + (!p || p.date < writeDay ? `<a class="btn sm primary" href="#/journal/${writeDay}">＋ ${md(writeDay)} 계획 쓰기</a>` : '');
   const items = b.split('\n').map(l => l.replace(/^\s*[-•·*]\s*/, '').trim()).filter(Boolean);
-  return `<details class="card board plan" data-b="plan" ${open('plan')}><summary>📌 ${p ? mdw(p.date) + ' 매매 계획' : '매매 계획'} ${tag}</summary>
+  const jai = catNotes(JAI).filter(r => r.kind !== 'learn' && r.note).sort((a, b) => b.date.localeCompare(a.date))[0];
+  return `${jai ? `<details class="card board jai" data-b="jai" ${open('jai')}><summary>🤖 JAI <span class="muted small">${mdw(jai.date)} 장 마감 기준</span></summary>
+      <p class="ro plantext">${planHTML(jaiShort(jai.note))}</p>
+      <div class="brow"><button class="btn sm" id="jaiall">대기·보류·대조까지 전체 보기</button></div></details>` : ''}
+    <details class="card board plan" data-b="plan" ${open('plan')}><summary>📌 ${p ? mdw(p.date) + ' 매매 계획' : '매매 계획'} ${tag}</summary>
       ${p ? `<p class="ro plantext">${planHTML(p.plan)}</p>` : '<p class="help" style="margin:0">일지의 <b>오늘의 계획·원칙</b>에 쓴 계획이 여기 맨 위에 보여요.</p>'}
       <div class="brow">${btns}</div></details>
     <details class="card board" data-b="belief" ${open('belief')}><summary>💡 투자 신념</summary>
@@ -537,6 +544,7 @@ function boardHTML() {
 function bindBoard() {
   $$('details.board').forEach(d => d.addEventListener('toggle', () => ls('sj_b' + d.dataset.b, d.open ? '1' : '0')));
   if (catSel()) return bindCatBoard(catSel());
+  const ja = $('#jaiall'); if (ja) ja.onclick = () => { S.who = 'cat:' + JAI; ls('sj_who', S.who); route(); };
   const e = $('#bedit'); if (!e) return;
   e.onclick = () => { $('#bview').hidden = true; $('#bform').hidden = false; $('#btext').focus(); };
   $('#bcancel').onclick = () => { $('#btext').value = myBeliefs(); $('#bform').hidden = true; $('#bview').hidden = false; };
@@ -549,17 +557,18 @@ function bindBoard() {
   };
 }
 
-// ── 공부 분류 노트(예: 주덕): 분류 보기 맨 위. 날짜별 노트(글 요약·관점) + Claude가 정리한 타점 학습 노트. 본인만 봄 ──
+// ── 공부 분류 노트(예: 주덕): 분류 보기 맨 위. 날짜별 노트(글 요약·관점) + Claude가 정리한 타점 학습 노트. 본인 + 관리자가 봄(남의 것은 보기 전용) ──
 // 기록: type 'journal' + cat. id 'jc_<아이디>_<분류>_<날짜>'(note), 학습 정리는 '..._learn'(kind 'learn')
 const cnId = (c, key) => 'jc_' + S.user.id + '_' + c + '_' + key;
-const catNotes = c => S.recs.filter(r => r.type === 'journal' && r.cat === c && r.owner === S.user.id);
+const catNotes = c => S.recs.filter(r => r.type === 'journal' && r.cat === c);
 function catBoardHTML(c) {
-  const all = catNotes(c), learn = all.find(r => r.kind === 'learn'), notes = all.filter(r => r.kind !== 'learn' && r.note).sort((a, b) => b.date.localeCompare(a.date));
+  const mine = r => r.owner === S.user.id, all = catNotes(c), learns = all.filter(r => r.kind === 'learn' && r.note).sort((a, b) => mine(b) - mine(a)), notes = all.filter(r => r.kind !== 'learn' && r.note).sort((a, b) => b.date.localeCompare(a.date) || mine(b) - mine(a));
+  const by = r => mine(r) ? '' : ` <span class="badge">${esc(userName(r.owner))}</span>`, jai = c === JAI;
   const open = k => (ls('sj_b' + k) === '0' ? '' : 'open');
-  const one = n => `<div class="cnote"><div class="cnh"><b>${mdw(n.date)}</b><button class="link" data-cedit="${esc(n.date)}">고치기</button></div><p class="ro plantext">${planHTML(n.note)}</p></div>`;
-  return `${learn && learn.note ? `<details class="card board plan" data-b="cl" ${open('cl')}><summary>🧠 ${esc(c)} 타점 학습 정리</summary><p class="ro plantext">${planHTML(learn.note)}</p>${learn.date ? `<p class="muted small" style="margin:8px 0 0">${md(learn.date)}까지 정리 · 매매마다 '타점 당시 상황' 카드에 수급·거래량·이평선 위치를 남겨 둠</p>` : ''}</details>` : ''}
+  const one = n => `<div class="cnote"><div class="cnh"><b>${mdw(n.date)}${by(n)}</b>${mine(n) ? `<button class="link" data-cedit="${esc(n.date)}">고치기</button>` : '<span class="muted small">보기 전용</span>'}</div><p class="ro plantext">${planHTML(n.note)}</p></div>`;
+  return `${learns.map(learn => `<details class="card board plan" data-b="cl" ${open('cl')}><summary>🧠 ${esc(c)} ${jai ? '기준·검증 기록' : '타점 학습 정리'}${by(learn)}</summary><p class="ro plantext">${planHTML(learn.note)}</p>${learn.date ? `<p class="muted small" style="margin:8px 0 0">${md(learn.date)}까지 정리${jai ? ' · 주덕 학습 정리를 기준으로 장 마감마다 점검하고 다음 날 결과와 대조' : " · 매매마다 '타점 당시 상황' 카드에 수급·거래량·이평선 위치를 남겨 둠"}</p>` : ''}</details>`).join('')}
     <details class="card board" data-b="cn" ${open('cn')}><summary>📒 ${esc(c)} 노트 ${notes.length ? `<span class="badge">${notes.length}</span>` : ''}</summary>
-      <div id="cview">${notes.length ? notes.slice(0, 2).map(one).join('') + (notes.length > 2 ? `<details class="cmore"><summary class="muted small">지난 노트 ${notes.length - 2}개</summary>${notes.slice(2).map(one).join('')}</details>` : '') : '<p class="help" style="margin:0">글 요약·관점·원칙을 날짜별로 적어 두는 곳이에요. 나만 보여요.</p>'}
+      <div id="cview">${notes.length ? notes.slice(0, 2).map(one).join('') + (notes.length > 2 ? `<details class="cmore"><summary class="muted small">지난 노트 ${notes.length - 2}개</summary>${notes.slice(2).map(one).join('')}</details>` : '') : '<p class="help" style="margin:0">글 요약·관점·원칙을 날짜별로 적어 두는 곳이에요. 나와 관리자만 보여요.</p>'}
         <div class="brow"><button class="btn sm primary" id="cnew">＋ 노트 쓰기</button></div></div>
       <div id="cform" hidden><label>날짜<input type="date" id="cdate"></label><textarea id="ctext" rows="8" placeholder="글 요약, 그날 관점, 배운 원칙"></textarea>
         <div class="brow"><button class="btn sm" id="ccancel">취소</button><button class="btn sm primary" id="csave">저장</button></div></div></details>`;
@@ -596,7 +605,7 @@ function renderTrades() {
   app().innerHTML = header('매매 기록', { refresh: 1 }) + `<main>
     ${boardHTML()}
     <div class="toolbar"><input id="tq" type="search" placeholder="종목·셋업·태그 검색" value="${esc(S.tf.q)}"><button class="btn primary" onclick="newTrade()">+ 새 매매</button></div>
-    ${catSel() ? `<p class="help catnote">📚 <b>${esc(catSel())}</b> — 공부용으로 넣은 남의 매매예요. 내 수익률에는 안 들어가요.</p>` : ''}
+    ${catSel() === JAI ? `<p class="help catnote">🤖 <b>JAI</b> — 주덕 타점·관점 학습을 기준으로 장이 끝날 때마다 다음 거래일에 볼 종목과 근거를 적고, 다음 날 결과와 대조해요. 매수 추천이 아니라 학습 기준 점검이에요.</p>` : catSel() ? `<p class="help catnote">📚 <b>${esc(catSel())}</b> — 공부용으로 넣은 남의 매매예요. 내 수익률에는 안 들어가요.</p>` : ''}
     <div class="chips filters" id="tfil"></div>
     <div id="tlist"></div></main>`;
   $('#tq').oninput = e => { S.tf.q = e.target.value; drawTradeList(); };
@@ -617,7 +626,7 @@ function drawTradeList() {
   const open = list.filter(x => x.c.status !== 'closed').sort((a, b) => (b.c.first || '9').localeCompare(a.c.first || '9'));
   const closed = list.filter(x => x.c.status === 'closed').sort((a, b) => b.c.last.localeCompare(a.c.last) || (b.t.updated || 0) - (a.t.updated || 0));
   let h = '';
-  if (!list.length) h = `<div class="empty">${S.recs.some(r => r.type === 'trade') && (f.q || f.only) ? '조건에 맞는 매매가 없어요.' : '아직 기록이 없어요.<br><br><b>+ 새 매매</b>로 첫 매수를 기록해 보세요.'}${!catSel() && !f.q && !f.only && S.recs.some(r => r.type === 'trade' && r.cat && r.owner === S.user.id) ? '<br><br>공부 기록은 오른쪽 위에서 <b>📚 분류</b>를 고르면 보여요.' : ''}</div>`;
+  if (!list.length) h = `<div class="empty">${S.recs.some(r => r.type === 'trade') && (f.q || f.only) ? '조건에 맞는 매매가 없어요.' : catSel() === JAI ? 'JAI는 위쪽 노트로만 기록해요.' : '아직 기록이 없어요.<br><br><b>+ 새 매매</b>로 첫 매수를 기록해 보세요.'}${!catSel() && !f.q && !f.only && S.recs.some(r => r.type === 'trade' && r.cat && r.owner === S.user.id) ? '<br><br>공부 기록은 오른쪽 위에서 <b>📚 분류</b>를 고르면 보여요.' : ''}</div>`;
   if (open.length) h += `<h2 class="sec">보유 중 · ${open.length}</h2>` + open.map(tradeItem).join('');
   if (closed.length) h += `<h2 class="sec">청산 · ${closed.length}</h2>` + closed.slice(0, S.tlimit).map(tradeItem).join('') + (closed.length > S.tlimit ? `<button class="btn full" onclick="S.tlimit+=100;drawTradeList()">더 보기 (${closed.length - S.tlimit})</button>` : '');
   $('#tlist').innerHTML = h;
