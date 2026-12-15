@@ -1,7 +1,7 @@
 {
   "name": "주식 매매일지",
   "short_name": "매매일지",
-  "description": "수익률 · 매매 기록 · 타점 복기",
+  "description": "타점 분석 · 복기 · 수급",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
