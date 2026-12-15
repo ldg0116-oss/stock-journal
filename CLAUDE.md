@@ -5,7 +5,7 @@
 ## 구조
 - `index.html` 한 파일에 화면 전부(HTML·CSS·JS, 빌드 도구 없음). 차트는 TradingView Lightweight Charts 4.2.0(CDN), 글꼴 Pretendard(CDN).
 - `config.js`: 서버 주소 `API_URL`(구글 앱스스크립트 웹 앱 …/exec). localhost에서 열면 무시하고 `/api`(테스트 서버) 사용.
-- `apps-script/Code.gs`: 서버. 구글 앱스스크립트에 운영자가 직접 붙여넣고 배포함(Claude가 직접 못 올림). 데이터는 운영자 드라이브의 시트 '주식매매일지 DB'(`users`·`records`·`candles` 탭, 모든 칸 글자 형식).
+- `apps-script/Code.gs`: 서버. 구글 앱스스크립트 프로젝트 '주식매매일지 서버'(운영자 드라이브)에 배포. 2026-12-16 v4 배포됨(배포 버전 2). Claude가 배포할 때(운영자가 맡긴 경우): 내장 브라우저에서 운영자가 구글 로그인 → 편집기에서 GitHub의 Code.gs로 전체 바꾸기(붙여넣기 단축키는 안 먹음, Monaco `executeEdits`로 넣고 원본과 같은지 확인) → Ctrl+S → 배포 → 배포 관리 → 연필 → 버전 '새 버전' → 배포(새 배포를 만들면 주소가 바뀌니 하지 말 것) → 앱에서 `ping`으로 버전 확인. 데이터는 운영자 드라이브의 시트 '주식매매일지 DB'(`users`·`records`·`candles` 탭, 모든 칸 글자 형식).
 - `dev/server.js`: 로컬 테스트 서버. Code.gs를 그대로 실행하고 구글 서비스(시트·캐시·속성·UrlFetch 등)는 흉내. 데이터는 `dev/data/db.json`(git 제외).
 - `dev/ai_mock.js`: 로컬용 가짜 Claude(`db.json`의 `props.ANTHROPIC_API_KEY`가 `mock`일 때). 요청 모양·JSON 스키마 규칙(union ≤16, 선택 ≤24, additionalProperties:false 등)을 검사한 뒤 단순 규칙으로 답을 만듦.
 - `dev/make_icons.py`: 아이콘 PNG 생성(라이브러리 없이).
