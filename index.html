@@ -190,6 +190,12 @@ details.board.plan{border-color:rgba(139,123,255,.45)}
 .jw.mk li{color:var(--muted);font-size:12.5px}
 .jop{background:rgba(139,123,255,.08);border:1px solid rgba(139,123,255,.3);border-radius:10px;padding:10px 12px;margin:14px 0 0;font-size:13.5px}
 .jop .jw{margin-top:4px}
+.ohead{background:rgba(139,123,255,.1);border:1px solid rgba(139,123,255,.35);border-radius:10px;padding:11px 12px;margin:6px 0 0;font-size:15.5px;font-weight:700;line-height:1.45}
+.mtiles{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0 0}.mtiles div{background:#0f1217;border:1px solid var(--line);border-radius:9px;padding:8px 4px;text-align:center;min-width:0}.mtiles span{display:block;font-size:11px;color:var(--muted)}.mtiles b{display:block;font-size:15px;margin:2px 0}.mtiles small{font-size:11px;color:var(--muted)}
+.onight{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 0}
+.oh{font-size:13.5px;font-weight:700;margin:16px 0 4px}
+.ot{width:100%;border-collapse:collapse;font-size:13.5px}.ot th{font-size:11.5px;color:var(--muted);font-weight:500;text-align:right;padding:4px 2px;border-bottom:1px solid var(--line)}.ot td{padding:6px 2px;text-align:right;white-space:nowrap}.ot tbody tr.f td{border-top:1px solid var(--line)}.ot tbody tr.f:first-child td{border-top:0}.ot th:first-child,.ot td.n{text-align:left;white-space:normal}.ot td.n b{display:block;font-size:13.5px;line-height:1.35}.ot td.n .badge{font-size:10.5px;padding:1px 6px;margin-top:3px}.ot td.k{color:var(--muted);font-size:12.5px}.ot td.p{font-weight:700}
+.ol{display:grid;grid-template-columns:auto 1fr;gap:7px 9px;align-items:start;margin:6px 0 0;font-size:13.5px;line-height:1.5}.ol i{font-style:normal;font-size:11.5px;font-weight:700;border-radius:6px;padding:2px 7px;margin-top:1px;border:1px solid var(--line)}.ol i.same{color:#7ee2a2;border-color:rgba(34,197,94,.4)}.ol i.diff{color:#b9aeff;border-color:rgba(139,123,255,.5)}.ol i.care{color:#ffb35c;border-color:rgba(245,165,36,.45)}.ol i.learn{color:#8fc1ff;border-color:rgba(63,140,255,.45)}.ol span{color:#c9ced8}
 .jp{border-top:1px solid var(--line);padding:12px 0 4px;margin-top:12px}
 .jp1{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .jno{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;background:var(--card2);font-size:12px;font-weight:700}
@@ -733,6 +739,31 @@ function jdHomeHTML() {
     ${old ? `<p class="muted small" style="margin:10px 0 0">${md(n.date)} 글이 가장 최근이에요. 새 글을 붙여 주면 바뀌어요.</p>` : ''}
     <div class="brow"><button class="btn sm" id="jdall">지난 글·학습 정리 보기</button></div></section>`;
 }
+// JU AI 의견: 한눈에 보이게(운영자 요청 2026-12-16 '서술형보다 정리해서'). 의견 줄의 머리말로 나눔. 머리말이 없는 옛 글은 예전처럼 점 목록
+// '한줄: …' / '밤사이: 나스닥 -0.87% · …' / '값: 종목 | 5일선 579,000(-5.1%) · 10일선 … | 표시' / '같음: …' '다름: …'(주덕 관점과) / '조심: …' / '배움: …'
+function opHTML(P) {
+  const G = { 한줄: [], 밤사이: [], 값: [], 같음: [], 다름: [], 조심: [], 배움: [] }, etc = [];
+  P.op.forEach(l => { const m = l.match(/^(한줄|밤사이|값|같음|다름|조심|배움):\s*(.+)$/); if (m) G[m[1]].push(m[2]); else etc.push(l); });
+  const old = etc.length === P.op.length, tile = (n, c, t) => `<div><span>${n}</span><b class="${ud(c)}">${p1(c)}</b><small>${t}</small></div>`, tiles = [], more = [];
+  P.mk.forEach(l => {
+    const a = /^시장:/.test(l) ? [...l.matchAll(/(코스피|코스닥) [\d,.]+\(([+-][\d.]+)%, 20일선 (위|아래)\)/g)] : [], q = l.match(/^나스닥: [\d,]+\((\d+\/\d+) 미국장 ([+-][\d.]+)%.*?20일선 (위|아래)/);
+    if (a.length) a.forEach(x => tiles.push(tile(x[1], +x[2], '20일선 ' + x[3]))); else if (q) tiles.push(tile('나스닥 ' + q[1], +q[2], '20일선 ' + q[3]));
+    if (!a.length) more.push(l);
+  });
+  const mk = tiles.length ? `<div class="mtiles">${tiles.join('')}</div>` : '', det = more.length ? (tiles.length ? `<details class="jwd"><summary>시장 자세히</summary><ul class="jw plain mk">${li(more)}</ul></details>` : `<ul class="jw plain mk">${li(more)}</ul>`) : '';
+  if (old) return (P.op.length ? `<div class="jop" style="margin-top:4px"><b>💬 이렇게 봐요</b><ul class="jw plain">${li(P.op)}</ul></div>` : '') + mk + det;
+  const rows = G.값.map(l => { const c = l.split(' | ').map(x => x.trim()), st = (c[1] || '').split(' · ').map(x => x.match(/^(.+?)\s+([\d,]+)(?:\(([+-][\d.]+)%\))?$/)).filter(Boolean), n = Math.max(1, st.length);
+    const bd = c[2] ? `<span class="badge ${/후보/.test(c[2]) ? 'ok' : /조심|약함/.test(c[2]) ? 'warn' : 'line'}">${esc(c[2])}</span>` : '';
+    return (st.length ? st : [['', c[1] || '', '', '']]).map((x, i) => `<tr class="${i ? '' : 'f'}">${i ? '' : `<td class="n" rowspan="${n}"><b>${esc(c[0])}</b>${bd}</td>`}<td class="k">${esc(x[1])}</td><td class="p">${esc(x[2])}</td><td class="${x[3] ? ud(+x[3]) : 'muted'}">${x[3] ? esc(x[3]) + '%' : '-'}</td></tr>`).join(''); }).join('');
+  const tag = (k, cls) => G[k].map(t => `<i class="${cls}">${k}</i><span>${esc(t)}</span>`).join(''), jd = tag('같음', 'same') + tag('다름', 'diff'), ca = tag('조심', 'care') + tag('배움', 'learn');
+  return `${G.한줄.map(t => `<div class="ohead">${esc(t)}</div>`).join('')}${mk}
+    ${G.밤사이.length ? `<div class="onight"><span class="badge line">밤사이</span>${G.밤사이.join(' · ').split(' · ').map(x => { const m = x.match(/([+-][\d.]+)%/); return `<span class="badge">${esc(m ? x.slice(0, m.index) : x)}${m ? `<b class="${ud(+m[1])}">${esc(m[0])}</b>` : ''}</span>`; }).join('')}</div>` : ''}${det}
+    ${rows ? `<div class="oh">📍 주덕 관점 종목, JU AI가 계산한 자리</div><table class="ot"><thead><tr><th>종목</th><th>자리</th><th>값</th><th>종가에서</th></tr></thead><tbody>${rows}</tbody></table>` : ''}
+    ${jd ? `<div class="oh">🤝 주덕 관점과 비교</div><div class="ol">${jd}</div>` : ''}
+    ${ca ? `<div class="oh">⚠️ 조심할 것·배운 것</div><div class="ol">${ca}</div>` : ''}
+    ${etc.length ? `<ul class="jw plain">${li(etc)}</ul>` : ''}
+    ${P.picks.length ? '<div class="oh">🎯 JU AI 후보</div>' : ''}`;
+}
 function jaiHomeHTML() {
   const j = jaiLatest();
   if (!j) return S.user.admin ? '<section class="card jai"><div class="cardh"><h3>🤖 JU AI</h3></div><p class="help" style="margin:0">평일 장이 끝나면 다음 거래일에 볼 자리(구간·근거)와 수급 분석이 여기에 올라와요.</p></section>' : '';
@@ -753,8 +784,7 @@ function jaiHomeHTML() {
   };
   const sub = (s, label) => (s && s.lines.length ? `<details class="jsub"><summary>${label} <span class="badge">${s.lines.length}</span></summary><ul class="jw plain">${li(s.lines.map(l => l.replace(/^\s*-\s*/, '')))}</ul></details>` : '');
   return `<section class="card jai"><div class="cardh"><h3>🤖 JU AI 의견 · ${esc(P.next)}</h3><span class="sp"></span><span class="muted small">${esc(P.basis)}</span></div>
-    ${P.op.length ? `<div class="jop" style="margin-top:4px"><b>💬 이렇게 봐요</b><ul class="jw plain">${li(P.op)}</ul></div>` : ''}
-    ${P.mk.length ? `<ul class="jw plain mk">${li(P.mk)}</ul>` : ''}
+    ${opHTML(P)}
     ${P.picks.map(pick).join('') || `<p class="help">${esc(P.none.join(' ') || '오늘은 기준에 맞는 종목이 없어요.')}</p>`}
     ${P.picks.length && P.none.length ? `<ul class="jw plain mk" style="margin-top:12px">${li(P.none)}</ul>` : ''}
     ${sub(P.waits, '⏳ 대기 — 매수가까지 많이 남은 것')}${sub(P.obs, '👀 관찰 — 기법 자리지만 조건이 안 맞는 것')}${sub(P.lead, '📉 갭하락 출발이면 볼 자리')}${sub(P.brk, '🚀 돌파 직전')}${sub(P.holds, '✋ 보류 — 주덕이 매매한 종목 중 지금은 자리가 아닌 것')}
