@@ -489,7 +489,7 @@ function autoFee(side, price, qty, mkt) {
 function cfg() { const r = S.recs.find(x => x.type === 'settings' && S.user && x.owner === S.user.id) || {}; const o = { ...DEF }; for (const k in DEF) if (r[k] != null && r[k] !== '' && !(Array.isArray(r[k]) && !r[k].length)) o[k] = r[k]; return o; }
 // 공부 분류(cat): 남의 매매를 공부용으로 넣은 것. 그 분류를 골랐을 때만 보이고, 내 기록·수익률에서는 빠짐. 본인 + 관리자가 같이 봄(운영자 결정 2026-12-14)
 const JAI = 'JAI'; // 장 마감 뒤 Claude가 주덕 학습 기준으로 다음 거래일 후보·근거를 적는 분류(노트만 있음). 화면 이름은 'JU AI'(2026-12-16 운영자), 기록의 분류 값·id는 그대로 JAI
-const NEWS = '시황'; // 텔레그램 공개 채널 + 뉴스 검색으로 Claude가 정리하는 시황(2026-12-16 운영자 요청). 'jc_<운영자>_시황_<날짜>' 노트 하나를 아침·저녁에 고쳐 씀
+const NEWS = '시황'; // 텔레그램 공개 채널 + 뉴스 검색으로 Claude가 정리하는 시황(2026-12-16 운영자 요청). 'jc_<운영자>_시황_<날짜>' 노트 하나(평일 아침 자동 작업)
 const JD = '주덕', catName = c => (c === JAI ? 'JU AI' : c);
 const catSel = () => (String(S.who).startsWith('cat:') ? S.who.slice(4) : '');
 const othersCat = r => !!r.cat && !!S.user && r.owner !== S.user.id && !S.user.admin; // 관리자가 아니면 남의 공부 기록(매매·노트)은 아예 안 씀(옛 서버 대비)
