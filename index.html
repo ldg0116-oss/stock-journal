@@ -329,7 +329,7 @@ const TFS = [1, 3, 5, 15, 30, 60];
 const MKT = { KOSPI: '코스피', KOSDAQ: '코스닥', KONEX: '코넥스', US: '미국' };
 
 function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } }
-const S = { token: ls('sj_token') || '', user: null, users: [], recs: [], who: ls('sj_who') || 'all', edit: null, ai: undefined, aiUse: null, server: 0, chat: null, aiBusy: false, aiDraft: '', aiPics: [], tf: { q: '', only: '' }, tlimit: 60, period: ls('sj_period') || 'all', jMonth: '', page: '' };
+const S = { token: ls('sj_token') || '', user: null, users: [], recs: [], who: (ls('sj_who') || 'all').replace('cat:주덕', 'cat:JAI'), edit: null, ai: undefined, aiUse: null, server: 0, chat: null, aiBusy: false, aiDraft: '', aiPics: [], tf: { q: '', only: '' }, tlimit: 60, period: ls('sj_period') || 'all', jMonth: '', page: '' };
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -475,14 +475,14 @@ function autoFee(side, price, qty, mkt) {
 }
 function cfg() { const r = S.recs.find(x => x.type === 'settings' && S.user && x.owner === S.user.id) || {}; const o = { ...DEF }; for (const k in DEF) if (r[k] != null && r[k] !== '' && !(Array.isArray(r[k]) && !r[k].length)) o[k] = r[k]; return o; }
 // 공부 분류(cat): 남의 매매를 공부용으로 넣은 것. 그 분류를 골랐을 때만 보이고, 내 기록·수익률에서는 빠짐. 본인 + 관리자가 같이 봄(운영자 결정 2026-12-14)
-const JAI = 'JAI'; // 장 마감 뒤 Claude가 주덕 학습 기준으로 다음 거래일 후보·근거를 적는 분류(노트만 있음). 화면 이름은 'JU AI'(2026-12-16 운영자), 기록의 분류 값·id는 그대로 JAI
-const JD = '주덕', catName = c => (c === JAI ? 'JU AI' : c);
-const catSel = () => (String(S.who).startsWith('cat:') ? S.who.slice(4) : '');
+// JU AI = 주덕(2026-12-16 운영자: 같은 것이니 하나로 합침). 기록에는 분류 값이 둘로 남아 있음: '주덕' = 붙여 준 글 노트·실전 타점·학습 정리, 'JAI' = 장 마감 뒤 Claude가 쓰는 예상·복기·기준·피드백. 화면에서는 모두 'JU AI' 하나로 보임
+const JAI = 'JAI', JD = '주덕', catName = c => (c === JAI || c === JD ? 'JU AI' : c), canon = c => (c === JD ? JAI : c);
+const catSel = () => (String(S.who).startsWith('cat:') ? canon(S.who.slice(4)) : '');
 const othersCat = r => !!r.cat && !!S.user && r.owner !== S.user.id && !S.user.admin; // 관리자가 아니면 남의 공부 기록(매매·노트)은 아예 안 씀(옛 서버 대비)
-const allCats = () => union(cfg().cats, S.recs.filter(r => (r.type === 'trade' || r.type === 'journal') && r.cat).map(r => r.cat)); // 노트만 있는 분류(예: 버리)도 보기 목록에 나옴
+const allCats = () => union(cfg().cats, S.recs.filter(r => (r.type === 'trade' || r.type === 'journal') && r.cat).map(r => r.cat)).map(canon).filter((c, i, a) => a.indexOf(c) === i); // 노트만 있는 분류(예: 버리)도 보기 목록에 나옴
 const visible = r => {
   const c = catSel();
-  if (c) return r.type === 'trade' && r.cat === c;
+  if (c) return r.type === 'trade' && canon(r.cat) === c;
   if (r.cat) return false; // 공부 매매·공부 노트는 분류 보기에서만
   return S.who === 'all' || (S.who === 'me' ? r.owner === S.user.id : r.owner === S.who);
 };
@@ -504,9 +504,9 @@ function goBack(fb) { if (navCount > 0) history.back(); else location.hash = fb;
 function setNav(p) { $('#nav').style.display = S.user ? '' : 'none'; const an = $('#nav a[data-p="ai"]'); if (an) an.hidden = !S.ai; /* AI 탭은 키가 있을 때만(유료) */ $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.p === p)); }
 function modal(html) { const w = $('#modal'); w.innerHTML = `<div class="sheet" role="dialog">${html}</div>`; w.classList.add('on'); w.onclick = e => { if (e.target === w) closeModal(); }; document.body.classList.add('noscroll'); return w.firstElementChild; }
 function closeModal() { const w = $('#modal'); w.classList.remove('on'); w.innerHTML = ''; document.body.classList.remove('noscroll'); }
-function chips(path, options, val, multi) {
+function chips(path, options, val, multi, lab = o => o) {
   const sel = new Set(multi ? (val || []) : [val]);
-  return `<div class="chips" data-chips="${path}" ${multi ? 'data-multi="1"' : ''}>` + options.map(o => `<button type="button" class="chip ${sel.has(o) ? 'on' : ''}" data-v="${esc(o)}">${esc(o)}</button>`).join('') + '</div>';
+  return `<div class="chips" data-chips="${path}" ${multi ? 'data-multi="1"' : ''}>` + options.map(o => `<button type="button" class="chip ${sel.has(o) ? 'on' : ''}" data-v="${esc(o)}">${esc(lab(o))}</button>`).join('') + '</div>';
 }
 function seg(path, options, val) { return `<div class="seg" data-seg="${path}">` + options.map(([v, l]) => `<button type="button" class="${val != null && String(val) === String(v) ? 'on' : ''}" data-v="${esc(v)}">${esc(l)}</button>`).join('') + '</div>'; }
 function bindEditor(root, onChange) {
@@ -626,11 +626,11 @@ function bindBoard(home) {
 const cnId = (c, key) => 'jc_' + S.user.id + '_' + c + '_' + key;
 const catNotes = c => S.recs.filter(r => r.type === 'journal' && r.cat === c);
 function catBoardHTML(c) {
-  const mine = r => r.owner === S.user.id, all = catNotes(c), learns = all.filter(r => r.kind === 'learn' && r.note).sort((a, b) => mine(b) - mine(a)), notes = all.filter(r => !['learn', 'fb'].includes(r.kind) && r.note).sort((a, b) => b.date.localeCompare(a.date) || mine(b) - mine(a));
-  const by = r => mine(r) ? '' : ` <span class="badge">${esc(userName(r.owner))}</span>`, jai = c === JAI;
+  const jai = c === JAI, jd = r => r.cat === JD, mine = r => r.owner === S.user.id, all = jai ? [...catNotes(JD), ...catNotes(JAI)] : catNotes(c), learns = all.filter(r => r.kind === 'learn' && r.note).sort((a, b) => jd(b) - jd(a) || mine(b) - mine(a)), notes = all.filter(r => !['learn', 'fb'].includes(r.kind) && r.note).sort((a, b) => b.date.localeCompare(a.date) || jd(b) - jd(a) || mine(b) - mine(a));
+  const by = r => mine(r) ? '' : ` <span class="badge">${esc(userName(r.owner))}</span>`;
   const open = k => (ls('sj_b' + k) === '0' ? '' : 'open');
-  const one = n => `<div class="cnote"><div class="cnh"><b>${mdw(n.date)}${by(n)}</b>${mine(n) ? `<button class="link" data-cedit="${esc(n.date)}">고치기</button>` : '<span class="muted small">보기 전용</span>'}</div><p class="ro plantext">${planHTML(n.note)}</p></div>`;
-  return `${learns.map(learn => `<details class="card board plan" data-b="cl" ${open('cl')}><summary>🧠 ${esc(catName(c))} ${jai ? '기준·검증 기록' : '타점 학습 정리'}${by(learn)}</summary><p class="ro plantext">${planHTML(learn.note)}</p>${learn.date ? `<p class="muted small" style="margin:8px 0 0">${md(learn.date)}까지 정리${jai ? ' · 주덕 학습 정리를 기준으로 장 마감마다 점검하고 다음 날 결과와 대조' : " · 매매마다 '타점 당시 상황' 카드에 수급·거래량·이평선 위치를 남겨 둠"}</p>` : ''}</details>`).join('')}
+  const one = n => `<div class="cnote"><div class="cnh"><b>${mdw(n.date)}${jai ? ` <span class="badge line">${jd(n) ? '시황·타점·관점' : '예상·복기'}</span>` : ''}${by(n)}</b>${mine(n) ? `<button class="link" data-cedit="${esc(n.date)}" data-cc="${esc(n.cat)}">고치기</button>` : '<span class="muted small">보기 전용</span>'}</div><p class="ro plantext">${planHTML(n.note)}</p></div>`;
+  return `${learns.map(learn => `<details class="card board plan" data-b="${jai && !jd(learn) ? 'cq' : 'cl'}" ${open(jai && !jd(learn) ? 'cq' : 'cl')}><summary>${jai && !jd(learn) ? '📏 JU AI 기준·검증 기록' : '🧠 ' + esc(catName(c)) + ' 학습 정리'}${by(learn)}</summary><p class="ro plantext">${planHTML(learn.note)}</p>${learn.date ? `<p class="muted small" style="margin:8px 0 0">${md(learn.date)}까지 정리${jai && !jd(learn) ? ' · 학습 정리를 기준으로 장 마감마다 점검하고 다음 날 결과와 대조' : " · 매매마다 '타점 당시 상황' 카드에 수급·거래량·이평선 위치를 남겨 둠"}</p>` : ''}</details>`).join('')}
     <details class="card board" data-b="cn" ${open('cn')}><summary>📒 ${esc(catName(c))} 노트 ${notes.length ? `<span class="badge">${notes.length}</span>` : ''}</summary>
       <div id="cview">${notes.length ? notes.slice(0, 2).map(one).join('') + (notes.length > 2 ? `<details class="cmore"><summary class="muted small">지난 노트 ${notes.length - 2}개</summary>${notes.slice(2).map(one).join('')}</details>` : '') : '<p class="help" style="margin:0">글 요약·관점·원칙을 날짜별로 적어 두는 곳이에요. 나와 관리자만 보여요.</p>'}
         <div class="brow"><button class="btn sm primary" id="cnew">＋ 노트 쓰기</button></div></div>
@@ -639,10 +639,11 @@ function catBoardHTML(c) {
 }
 function bindCatBoard(c) {
   const v = $('#cview'); if (!v) return;
-  const show = date => { const n = S.recs.find(r => r.id === cnId(c, date)); $('#cdate').value = date; $('#ctext').value = n ? n.note || '' : ''; v.hidden = true; $('#cform').hidden = false; $('#ctext').focus(); };
+  const view = c; c = view === JAI ? JD : view; // JU AI 보기에서 새로 쓰는 노트는 글 노트(시황·타점·관점)로 저장
+  const show = (date, cc) => { c = cc || (view === JAI ? JD : view); const n = S.recs.find(r => r.id === cnId(c, date)); $('#cdate').value = date; $('#ctext').value = n ? n.note || '' : ''; v.hidden = true; $('#cform').hidden = false; $('#ctext').focus(); };
   $('#cnew').onclick = () => show(today());
   $('#cdate').onchange = () => { const n = S.recs.find(r => r.id === cnId(c, $('#cdate').value)); if (!n) return; if (!$('#ctext').value.trim()) $('#ctext').value = n.note || ''; else toast('그 날짜에 노트가 이미 있어요. 저장하면 지금 글로 바뀌어요'); };
-  v.onclick = e => { const b = e.target.closest('[data-cedit]'); if (b) show(b.dataset.cedit); };
+  v.onclick = e => { const b = e.target.closest('[data-cedit]'); if (b) show(b.dataset.cedit, b.dataset.cc); };
   $('#ccancel').onclick = () => { $('#cform').hidden = true; v.hidden = false; };
   $('#csave').onclick = async () => {
     const date = $('#cdate').value, text = $('#ctext').value.trim(), btn = $('#csave');
@@ -664,7 +665,7 @@ function studyHTML(s) {
     ${(s.rows || []).map(([k, v]) => `<div class="srow"><span class="muted">${esc(k)}</span><span>${esc(v)}</span></div>`).join('')}</section>`;
 }
 
-// ── 분석 (첫 화면. 2026-12-16 운영자 요청: 오직 주덕 의견 → JU AI 의견 순서. 두 사람의 매매·계획은 여기 넣지 않고 피드백·일지 화면에 둠) ──
+// ── 분석 (첫 화면. 2026-12-16 운영자 요청: 오직 JU AI(=주덕) 의견만. 붙여 준 글 정리 → 종합 의견 → 후보 순서. 두 사람의 매매·계획은 여기 넣지 않고 피드백·일지 화면에 둠) ──
 const n0 = s => +String(s || '').replace(/,/g, '') || 0;
 const p1 = v => (v > 0 ? '+' : '') + (+v).toFixed(1) + '%';
 const li = a => a.map(l => `<li>${esc(l)}</li>`).join('');
@@ -707,20 +708,20 @@ function jaiParse(note) {
     else if ((m = l.match(/^(.+?) \[(.+?)\] (.+?) → (.+)$/))) { const r = m[4], p = r.match(/([+-]\d+(?:\.\d+)?)%/), k = r.match(/^(진행 중 \d+일째|\d+\/\d+ (?:익절|손절|기한 정리|정리))/); vt.rows.push({ name: m[1], tech: m[2], ent: m[3], st: k ? k[1] : '', ret: p ? +p[1] : null, res: r.replace(/^.*?%\s*/, '') }); }
     else vt.etc.push(l);
   });
-  // 기법별 성적: '이름: 과거 +0.45%(2,518건) / 가상 - / 주덕 -'
+  // 기법별 성적: '이름: 과거 +0.45%(2,518건) / 가상 - / 실전 -' (12/16 오전까지는 실전 자리에 '주덕')
   const ts = find(/^기법별 성적/), tech = { rows: [], etc: [] };
   bul(ts).forEach(l => {
-    const m = l.match(/^(.+?): 과거 (.+?) \/ 가상 (.+?)(?: \/ 두 분 .+?)? \/ 주덕 (.+)$/);
+    const m = l.match(/^(.+?): 과거 (.+?) \/ 가상 (.+?)(?: \/ 두 분 .+?)? \/ (?:주덕|실전) (.+)$/);
     if (m) tech.rows.push([m[1], ...m.slice(2).map(x => { const q = x.match(/^([+-][\d.]+)%\(([\d,]+)건\)/); return q ? { r: +q[1], t: q[1] + '%', n: q[2] } : null; })]); else tech.etc.push(l);
   });
-  const hd = secs[0] || { h: '', lines: [] }, hm = hd.h.match(/(?:JU AI|JAI)\s+(.+?)\s+볼 종목\s*[—-]\s*(.+)$/), cs = find(/대조/), js = find(/^주덕 타점 복기/);
+  const hd = secs[0] || { h: '', lines: [] }, hm = hd.h.match(/(?:JU AI|JAI)\s+(.+?)\s+볼 종목\s*[—-]\s*(.+)$/), cs = find(/대조/), js = find(/^(주덕|실전) 타점 복기/);
   return { ok: !!(ps && hm), next: hm ? hm[1] : '', basis: hm ? hm[2] : '', mk: bul({ lines: hd.lines.filter(l => /^\s*-/.test(l)) }), op: bul(find(/^(?:JU AI|JAI) 의견/)), picks, none, waits: find(/^대기/), lead: find(/갭하락/), brk: find(/^돌파 직전/), obs: find(/^관찰/), holds: find(/^보류/), flow, vt, tech, cmp: cs ? { h: cs.h, lines: bul(cs) } : null, jd: bul(js) };
 }
-// 주덕 의견: 가장 최근 주덕 노트(운영자가 붙여 준 글을 Claude가 정리한 것). 노트 안의 Claude 점검·학습 메모는 뺌
+// 붙여 준 글 정리: 가장 최근 글 노트(운영자가 붙여 준 시황·타점·관점을 Claude가 정리한 것). JU AI 카드 맨 위에 들어감. 노트 안의 점검·학습 메모는 뺌
 const jdLatest = () => catNotes(JD).filter(r => !r.kind && r.note).sort((a, b) => b.date.localeCompare(a.date))[0];
-function jdHomeHTML() {
-  const n = jdLatest(), head = r => `<div class="cardh"><h3>📒 주덕 의견</h3><span class="sp"></span><span class="muted small">${r}</span></div>`;
-  if (!n) return S.user.admin ? `<section class="card jd">${head('')}<p class="help" style="margin:0">주덕의 시황·타점·관점 글을 Claude 대화창에 붙여 주면 정리해서 여기 맨 위에 보여 줘요.</p></section>` : '';
+function jdPartHTML() {
+  const n = jdLatest();
+  if (!n) return S.user.admin ? '<p class="help">시황·타점·관점 글을 Claude 대화창에 붙여 주면 정리해서 여기 맨 위에 보여 줘요.</p>' : '';
   const secs = []; let cur = null;
   n.note.split('\n').forEach(l => {
     if (/^\s*■/.test(l)) { cur = { h: l.replace(/^\s*■\s*/, ''), lines: [] }; secs.push(cur); }
@@ -729,13 +730,12 @@ function jdHomeHTML() {
   const show = secs.filter(x => !/^(장전 점검|학습 정리|JU AI|JAI)/.test(x.h));
   const body = x => { let h = '', ul = []; const flush = () => { if (ul.length) h += `<ul class="jw plain">${li(ul)}</ul>`; ul = []; }; x.lines.forEach(l => { if (/^\s*[-·•]\s*/.test(l)) ul.push(l.replace(/^\s*[-·•]\s*/, '')); else { flush(); h += `<p class="fbt">${esc(l.trim())}</p>`; } }); flush(); return h; };
   const old = n.date < (jaiLatest() || { date: '' }).date;
-  return `<section class="card jd">${head(mdw(n.date) + ' 글')}${show.map(x => `<div class="jdsec">${x.h ? `<b>${esc(x.h)}</b>` : ''}${body(x)}</div>`).join('')}
-    ${old ? `<p class="muted small" style="margin:10px 0 0">${md(n.date)} 글이 가장 최근이에요. 새 글을 붙여 주면 바뀌어요.</p>` : ''}
-    <div class="brow"><button class="btn sm" id="jdall">지난 글·학습 정리 보기</button></div></section>`;
+  return `<p class="muted small" style="margin:0 0 2px">📒 ${mdw(n.date)} 글</p>${show.map(x => `<div class="jdsec">${x.h ? `<b>${esc(x.h)}</b>` : ''}${body(x)}</div>`).join('')}
+    ${old ? `<p class="muted small" style="margin:10px 0 0">${md(n.date)} 글이 가장 최근이에요. 새 글을 붙여 주면 바뀌어요.</p>` : ''}`;
 }
 function jaiHomeHTML() {
   const j = jaiLatest();
-  if (!j) return S.user.admin ? '<section class="card jai"><div class="cardh"><h3>🤖 JU AI</h3></div><p class="help" style="margin:0">평일 장이 끝나면 다음 거래일에 볼 자리(구간·근거)와 수급 분석이 여기에 올라와요.</p></section>' : '';
+  if (!j) return S.user.admin || jdLatest() ? `<section class="card jai"><div class="cardh"><h3>🤖 JU AI 의견</h3></div>${jdPartHTML()}<p class="help" style="margin:8px 0 0">평일 장이 끝나면 다음 거래일에 볼 자리(구간·근거)와 수급 분석이 여기에 올라와요.</p></section>` : '';
   const P = jaiParse(j.note), d = j.d || {}, D = {};
   [...(d.p || []), ...(d.w || [])].forEach(a => { D[a[0]] = a; });
   if (!P.ok) return `<section class="card jai"><div class="cardh"><h3>🤖 JU AI</h3><span class="sp"></span><span class="muted small">${mdw(j.date)} 장 마감 기준</span></div><p class="ro plantext">${planHTML(jaiShort(j.note))}</p><div class="brow"><button class="btn sm" id="jaiall">전체·기준 보기</button></div></section>`;
@@ -743,7 +743,7 @@ function jaiHomeHTML() {
   const pick = (p, i) => {
     const tags = p.tag.split(' · '), lo = Math.min(p.zl, p.c) * 0.97, hi = Math.max(p.zh, p.c, p.line) * 1.03, x = v => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
     const st = p.c > p.zh ? `<span class="badge">구간까지 ${p1((p.zh / p.c - 1) * 100)}</span>` : p.c < p.zl ? '<span class="badge warn">구간 아래</span>' : '<span class="badge ok">지금 구간 안</span>';
-    return `<div class="jp"><div class="jp1"><span class="jno">${i + 1}</span><b>${esc(p.name)}</b><span class="badge line">${esc(pat[tags[0]] || tags[0])}</span>${tags.includes('주덕 종목') ? '<span class="badge line">주덕 종목</span>' : ''}<span class="sp"></span><span class="jpx">${px(p.c)} <small class="${ud(p.chg)}">${p1(p.chg)}</small></span></div>
+    return `<div class="jp"><div class="jp1"><span class="jno">${i + 1}</span><b>${esc(p.name)}</b><span class="badge line">${esc(pat[tags[0]] || tags[0])}</span>${tags.some(t => /^(주덕|실전) 종목$/.test(t)) ? '<span class="badge line">실전 종목</span>' : ''}<span class="sp"></span><span class="jpx">${px(p.c)} <small class="${ud(p.chg)}">${p1(p.chg)}</small></span></div>
       ${p.plan && p.plan.length ? `<div class="jpl">${p.plan.map(q => `<div class="${q.k === '매수' ? 'b' : q.k === '손절' ? 'x' : 's'}"><span>${esc(q.k)}</span><b>${esc(q.v)}</b><small>${esc(q.t)}</small></div>`).join('')}</div>` : p.how ? `<p class="jhow"><b>기법</b> ${esc(p.how)}</p>` : ''}
       ${p.rec ? `<p class="jrec">📊 ${esc(p.rec)}</p>` : ''}
       <div class="zbar" aria-hidden="true"><i class="zz" style="left:${x(p.zl).toFixed(1)}%;width:${(x(p.zh) - x(p.zl)).toFixed(1)}%"></i>${p.line ? `<i class="zl" style="left:${x(p.line).toFixed(1)}%"></i>` : ''}<i class="zc" style="left:${x(p.c).toFixed(1)}%"></i></div>
@@ -753,19 +753,20 @@ function jaiHomeHTML() {
   };
   const sub = (s, label) => (s && s.lines.length ? `<details class="jsub"><summary>${label} <span class="badge">${s.lines.length}</span></summary><ul class="jw plain">${li(s.lines.map(l => l.replace(/^\s*-\s*/, '')))}</ul></details>` : '');
   return `<section class="card jai"><div class="cardh"><h3>🤖 JU AI 의견 · ${esc(P.next)}</h3><span class="sp"></span><span class="muted small">${esc(P.basis)}</span></div>
-    ${P.op.length ? `<div class="jop" style="margin-top:4px"><b>💬 이렇게 봐요</b><ul class="jw plain">${li(P.op)}</ul></div>` : ''}
+    ${jdPartHTML()}
+    ${P.op.length ? `<div class="jop" style="margin-top:14px"><b>💬 종합하면</b><ul class="jw plain">${li(P.op)}</ul></div>` : ''}
     ${P.mk.length ? `<ul class="jw plain mk">${li(P.mk)}</ul>` : ''}
     ${P.picks.map(pick).join('') || `<p class="help">${esc(P.none.join(' ') || '오늘은 기준에 맞는 종목이 없어요.')}</p>`}
     ${P.picks.length && P.none.length ? `<ul class="jw plain mk" style="margin-top:12px">${li(P.none)}</ul>` : ''}
-    ${sub(P.waits, '⏳ 대기 — 매수가까지 많이 남은 것')}${sub(P.obs, '👀 관찰 — 기법 자리지만 조건이 안 맞는 것')}${sub(P.lead, '📉 갭하락 출발이면 볼 자리')}${sub(P.brk, '🚀 돌파 직전')}${sub(P.holds, '✋ 보류 — 주덕이 매매한 종목 중 지금은 자리가 아닌 것')}
-    <div class="brow"><button class="btn sm" id="jaiall">지난 JU AI·기준 보기</button></div>
-    <p class="muted small" style="margin:8px 0 0">주덕 강의 기준에 맞는 자리와 값을 계산한 기록이고 투자 자문이 아니에요. 사고파는 결정은 직접 하세요.</p></section>`;
+    ${sub(P.waits, '⏳ 대기 — 매수가까지 많이 남은 것')}${sub(P.obs, '👀 관찰 — 기법 자리지만 조건이 안 맞는 것')}${sub(P.lead, '📉 갭하락 출발이면 볼 자리')}${sub(P.brk, '🚀 돌파 직전')}${sub(P.holds, '✋ 보류 — 실전에서 매매했던 종목 중 지금은 자리가 아닌 것')}
+    <div class="brow"><button class="btn sm" id="jaiall">지난 글·학습 정리·기준 보기</button></div>
+    <p class="muted small" style="margin:8px 0 0">강의 기준에 맞는 자리와 값을 계산한 기록이고 투자 자문이 아니에요. 사고파는 결정은 직접 하세요.</p></section>`;
 }
 const whyHTML = t => { const m = t.match(/(틀린|맞은) 이유: (.+)$/); return m ? `<div class="why ${m[1] === '맞은' ? 'ok' : ''}">${m[2].split(' / ').map(x => { const q = x.match(/^\[(.+?)\]\s*(.+)$/); return `<div>${q ? `<b>${esc(q[1])}</b>${esc(q[2])}` : esc(x)}</div>`; }).join('')}</div>` : ''; };
-function jdReviewHTML() { // 복기: 주덕이 실제로 산 자리와 그 뒤
+function jdReviewHTML() { // 복기: 글로 받은 실전 타점의 자리와 그 뒤
   const j = jaiLatest(); if (!j) return '';
   const L = jaiParse(j.note).jd; if (!L.length) return '';
-  return `<section class="card jd"><div class="cardh"><h3>📒 주덕 타점 복기</h3><span class="sp"></span><span class="muted small">${md(j.date)}까지</span></div>
+  return `<section class="card jai"><div class="cardh"><h3>🎯 실전 타점 복기</h3><span class="sp"></span><span class="muted small">${md(j.date)}까지</span></div>
     ${L.map(l => { const m = l.match(/^(.+?) \[(.+?)\]: (.+)$/), r = m && m[3].match(/손익 ([+-][\d.]+)%/); return m ? `<div class="vt"><div class="vt1"><b>${esc(m[1])}</b><span class="badge line">${esc(m[2])}</span><span class="sp"></span>${r ? `<b class="${ud(+r[1])}">${p1(+r[1])}</b>` : ''}</div><div class="small" style="color:#c9ced8">${esc(m[3])}</div></div>` : `<p class="fbt">${esc(l)}</p>`; }).join('')}</section>`;
 }
 function cmpHomeHTML() { // 복기: 전 거래일에 준 타점이 어떻게 됐나
@@ -793,9 +794,9 @@ function techHomeHTML() {
   const T = jaiParse(j.note).tech; if (!T.rows.length) return '';
   const cell = c => (c ? `<td class="${ud(c.r)}">${esc(c.t)}<small>${esc(c.n)}건</small></td>` : '<td class="muted">-</td>');
   return `<section class="card"><div class="cardh"><h3>🏁 기법별 성적</h3><span class="sp"></span><span class="muted small">비용 뺀 평균</span></div>
-    <div class="ttw"><table class="tt"><thead><tr><th>기법</th><th>과거</th><th>가상</th><th>주덕</th></tr></thead><tbody>${T.rows.map(r => `<tr><th>${esc(r[0])}</th>${r.slice(1).map(cell).join('')}</tr>`).join('')}</tbody></table></div>
+    <div class="ttw"><table class="tt"><thead><tr><th>기법</th><th>과거</th><th>가상</th><th>실전</th></tr></thead><tbody>${T.rows.map(r => `<tr><th>${esc(r[0])}</th>${r.slice(1).map(cell).join('')}</tr>`).join('')}</tbody></table></div>
     ${T.etc.length ? `<ul class="jw plain">${li(T.etc)}</ul>` : ''}
-    <p class="muted small" style="margin:8px 0 0">과거 = 2025년부터 전 종목에서 그 자리마다 기계적으로 샀을 때 · 가상 = JU AI가 낸 신호를 따라간 결과 · 주덕 = 실제 매매를 첫 매수 자리로 나눈 것. 건수가 적은 칸은 참고만 하세요.</p></section>`;
+    <p class="muted small" style="margin:8px 0 0">과거 = 2025년부터 전 종목에서 그 자리마다 기계적으로 샀을 때 · 가상 = JU AI가 낸 신호를 따라간 결과 · 실전 = 글로 받은 실제 매매를 첫 매수 자리로 나눈 것. 건수가 적은 칸은 참고만 하세요.</p></section>`;
 }
 function flowHomeHTML() {
   const j = jaiLatest(); if (!j) return '';
@@ -835,7 +836,7 @@ function entryAna(b, date, price, time) {
   tags.push(pos <= 30 ? ['g', '당일 저점권 매수'] : pos >= 60 ? ['b', '당일 범위 위쪽 매수'] : ['n', '당일 범위 중간']);
   rows.push(['그날 흐름', `시가 갭 ${p1(gap)} · 종가 ${p1(pc(d[4], b[i - 1][4]))} · 거래량 ${(d[5] / v20).toFixed(1)}배`]);
   if (gap <= -3) tags.push(['n', `갭하락(${p1(gap)}) 출발일(②)`]);
-  // 어떤 기법의 자리였나(주덕 학습 정리 번호로 추정)
+  // 어떤 기법의 자리였나(학습 정리 번호로 추정)
   const cvl0 = bo >= 0 ? pc(price, Math.max(...b.slice(bo - 20, bo).map(r => r[2]))) : null, tm = String(time || '');
   const tech = bo === i ? '③ 돌파매매' : gap <= -3 && tm && tm <= '10:00' ? '② 갭하락 아침 반등' : pc(price, d[2]) <= -10 && tm >= '14:30' && pos <= 15 ? '① 급락일 막판 저점' : cvl0 != null && cvl0 >= -8 && cvl0 <= 5 ? '⑤ 눌림매매' : '';
   rows.unshift(['기법(추정)', tech || '배운 기법의 자리에 해당하지 않음']);
@@ -878,7 +879,7 @@ async function fillEntryAna() {
 async function drawEntryAna(t) {
   const el = $('#eana'); if (!el) return;
   const a = await loadEntryAna(t), fb = firstBuy(t); if (!a || !fb || !document.body.contains(el)) return;
-  el.innerHTML = `<h3>🎯 타점 분석 <small class="muted">(자동 · 첫 매수 ${md(fb.date)} ${px(fb.price, curOf(t))})</small></h3><div class="eas" style="margin:0 0 8px">${eaTags(a)}</div>${a.rows.map(([k, v]) => `<div class="srow"><span class="muted">${esc(k)}</span><span>${esc(v)}</span></div>`).join('')}<p class="muted small" style="margin:8px 0 0">주덕 학습 기준으로 본 자리예요. 돌파선 = 거래량이 1.5배 넘게 붙으며 넘긴 이전 20일 고가, 이평선은 전일까지의 값${S.server >= 4 ? ', 수급 금액은 순매수 수량×종가 어림' : ''}.</p>`;
+  el.innerHTML = `<h3>🎯 타점 분석 <small class="muted">(자동 · 첫 매수 ${md(fb.date)} ${px(fb.price, curOf(t))})</small></h3><div class="eas" style="margin:0 0 8px">${eaTags(a)}</div>${a.rows.map(([k, v]) => `<div class="srow"><span class="muted">${esc(k)}</span><span>${esc(v)}</span></div>`).join('')}<p class="muted small" style="margin:8px 0 0">JU AI 학습 기준으로 본 자리예요. 돌파선 = 거래량이 1.5배 넘게 붙으며 넘긴 이전 20일 고가, 이평선은 전일까지의 값${S.server >= 4 ? ', 수급 금액은 순매수 수량×종가 어림' : ''}.</p>`;
   el.hidden = false;
 }
 // ── 피드백: 동근·식장가 매매를 JU AI가 강의 기준으로 복기(2026-12-16 운영자 요청: 분석 탭 말고 따로). 글은 장 마감 작업이 'jc_<운영자>_JAI_fb' 기록에 넣음 ──
@@ -901,7 +902,7 @@ function renderCoach() {
     ${w.tech.length ? `<section class="card"><div class="cardh"><h3>🧭 어떤 자리에서 샀을 때 좋았나</h3></div><div class="ttw"><table class="tt"><thead><tr><th>첫 매수 자리</th><th>평균</th><th>건수</th></tr></thead><tbody>${w.tech.map(x => `<tr><th>${esc(x[0])}</th><td class="${ud(x[1])}">${p1(x[1])}</td><td>${x[2]}건</td></tr>`).join('')}</tbody></table></div><p class="muted small" style="margin:8px 0 0">끝난 매매만, 비용을 뺀 값이에요. 건수가 적으면 참고만 하세요.</p></section>` : ''}
     ${fresh.length ? `<section class="card"><div class="cardh"><h3>🕒 새 매매</h3><span class="sp"></span><span class="muted small">피드백은 장 마감 뒤</span></div>${fresh.slice(0, 6).map(({ t, fb }) => `<a class="en" href="#/trade/${encodeURIComponent(t.id)}"><div class="en1"><b>${esc(t.name || t.sym)}</b></div><div class="en2 muted small">${md(fb.date)}${fb.time ? ' ' + fb.time : ''} 첫 매수 ${px(fb.price, curOf(t))}</div><div class="eas" data-ea="${esc(t.id)}"><span class="muted small">자리 분석 중…</span></div></a>`).join('')}</section>` : ''}
     <section class="card"><div class="cardh"><h3>🎯 타점별 피드백</h3></div>${w.t.slice(0, 8).map(item).join('') || '<p class="help" style="margin:0">아직 매매가 없어요.</p>'}${w.t.length > 8 ? `<details class="jsub"><summary>지난 매매 <span class="badge">${w.t.length - 8}</span></summary>${w.t.slice(8).map(item).join('')}</details>` : ''}
-      <p class="muted small" style="margin:10px 0 0">기록한 매매를 주덕 강의 기준과 비교한 복기예요. 투자 자문이 아니고, 판 뒤의 값은 지나고 나서 본 결과예요.</p></section></main>`;
+      <p class="muted small" style="margin:10px 0 0">기록한 매매를 강의 기준과 비교한 복기예요. 투자 자문이 아니고, 판 뒤의 값은 지나고 나서 본 결과예요.</p></section></main>`;
   $$('[data-fw]').forEach(b => { b.onclick = () => { ls('sj_fbw', b.dataset.fw); renderCoach(); window.scrollTo(0, 0); }; });
   fillEntryAna();
 }
@@ -928,15 +929,15 @@ async function jaiChart(btn) {
     (CH.extra = CH.extra || []).push(r.ch); el.dataset.done = '1';
   } catch (e) { el.innerHTML = `<span class="muted small">${esc(e.message || '차트를 못 불러왔어요')}</span>`; }
 }
-// 예상 = 주덕 의견 → JU AI 의견(후보·수급), 복기 = 주덕 타점 → JU AI가 준 타점 결과·틀린 이유·가상 매매·기법별 성적. 두 사람의 매매는 넣지 않음(운영자 요청 2026-12-16)
+// 예상 = JU AI 의견 한 장(붙여 준 글 정리 → 종합 의견 → 후보) + 수급, 복기 = 실전 타점 → JU AI가 준 타점 결과·틀린 이유·가상 매매·기법별 성적. 두 사람의 매매는 넣지 않음(운영자 요청 2026-12-16)
 function renderHome() {
   const tab = ls('sj_htab') === 'review' ? 'review' : 'plan', j = jaiLatest(), P = j ? jaiParse(j.note) : null;
   const sub = { plan: P && P.ok ? P.next : '다음 거래일', review: j ? md(j.date) + '까지' : '지난 타점' };
   app().innerHTML = header('분석', { refresh: 1, noWho: true }) + `<main class="home">
     <div class="htab" role="tablist">${[['plan', '🔮 예상'], ['review', '🔁 복기']].map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-ht="${k}">${l}<small>${esc(sub[k])}</small></button>`).join('')}</div>
-    ${tab === 'plan' ? jdHomeHTML() + jaiHomeHTML() + flowHomeHTML() : jdReviewHTML() + cmpHomeHTML() + vtHomeHTML() + techHomeHTML()}</main>`;
+    ${tab === 'plan' ? jaiHomeHTML() + flowHomeHTML() : jdReviewHTML() + cmpHomeHTML() + vtHomeHTML() + techHomeHTML()}</main>`;
   $$('[data-ht]').forEach(b => { b.onclick = () => { ls('sj_htab', b.dataset.ht); killCharts(); renderHome(); window.scrollTo(0, 0); }; });
-  [['#jaiall', JAI], ['#jdall', JD]].forEach(([q, c]) => { const b = $(q); if (b) b.onclick = () => { S.who = 'cat:' + c; ls('sj_who', S.who); location.hash = '#/trades'; }; });
+  { const b = $('#jaiall'); if (b) b.onclick = () => { S.who = 'cat:' + JAI; ls('sj_who', S.who); location.hash = '#/trades'; }; }
   $$('[data-jch]').forEach(b => { b.onclick = () => jaiChart(b); });
 }
 
@@ -945,7 +946,7 @@ function renderTrades() {
   app().innerHTML = header('타점 기록', { refresh: 1 }) + `<main>
     ${boardHTML()}
     <div class="toolbar"><input id="tq" type="search" placeholder="종목·셋업·태그 검색" value="${esc(S.tf.q)}"><button class="btn primary" onclick="newTrade()">+ 새 매매</button></div>
-    ${catSel() === JAI ? `<p class="help catnote">🤖 <b>JU AI</b> — 주덕 강의·타점·관점 학습을 기준으로 장이 끝날 때마다 다음 거래일에 볼 종목과 근거를 적고, 다음 날 결과와 대조해요. 매수 추천이 아니라 학습 기준 점검이에요.</p>` : catSel() ? `<p class="help catnote">📚 <b>${esc(catSel())}</b> — 공부용으로 넣은 남의 매매예요. 내 수익률에는 안 들어가요.</p>` : ''}
+    ${catSel() === JAI ? `<p class="help catnote">🤖 <b>JU AI</b> — 강의와 매일의 시황·타점·관점을 배우고, 장이 끝날 때마다 다음 거래일에 볼 종목과 근거를 적어 다음 날 결과와 대조해요. 아래 매매는 글로 받은 실전 타점이고 내 수익률에는 안 들어가요. 매수 추천이 아니라 학습 기준 점검이에요.</p>` : catSel() ? `<p class="help catnote">📚 <b>${esc(catSel())}</b> — 공부용으로 넣은 남의 매매예요. 내 수익률에는 안 들어가요.</p>` : ''}
     <div class="chips filters" id="tfil"></div>
     <div id="tlist"></div></main>`;
   $('#tq').oninput = e => { S.tf.q = e.target.value; drawTradeList(); };
@@ -966,7 +967,7 @@ function drawTradeList() {
   const key = x => { const fb = firstBuy(x.t); return fb ? fb.date + (fb.time || '') : x.c.first || '9'; }; // 가장 최근에 들어간 타점이 위로
   list.sort((a, b) => key(b).localeCompare(key(a)) || (b.t.updated || 0) - (a.t.updated || 0));
   let h = '';
-  if (!list.length) h = `<div class="empty">${S.recs.some(r => r.type === 'trade') && (f.q || f.only) ? '조건에 맞는 매매가 없어요.' : catSel() === JAI ? 'JU AI는 위쪽 노트로만 기록해요.' : '아직 기록이 없어요.<br><br><b>+ 새 매매</b>로 첫 매수를 기록해 보세요.'}${!catSel() && !f.q && !f.only && S.recs.some(r => r.type === 'trade' && r.cat && r.owner === S.user.id) ? '<br><br>공부 기록은 오른쪽 위에서 <b>📚 분류</b>를 고르면 보여요.' : ''}</div>`;
+  if (!list.length) h = `<div class="empty">${S.recs.some(r => r.type === 'trade') && (f.q || f.only) ? '조건에 맞는 매매가 없어요.' : '아직 기록이 없어요.<br><br><b>+ 새 매매</b>로 첫 매수를 기록해 보세요.'}${!catSel() && !f.q && !f.only && S.recs.some(r => r.type === 'trade' && r.cat && r.owner === S.user.id) ? '<br><br>공부 기록은 오른쪽 위에서 <b>📚 분류</b>를 고르면 보여요.' : ''}</div>`;
   if (list.length) h += list.slice(0, S.tlimit).map(tradeItem).join('') + (list.length > S.tlimit ? `<button class="btn full" onclick="S.tlimit+=100;drawTradeList()">더 보기 (${list.length - S.tlimit})</button>` : '');
   $('#tlist').innerHTML = h;
   void me;
@@ -1011,7 +1012,7 @@ function newTrade() {
   };
 }
 function pickSymbol(s) {
-  const cat = catSel();
+  const cat = catSel() === JAI ? JD : catSel();
   const ex = S.recs.find(r => r.type === 'trade' && r.owner === S.user.id && (r.cat || '') === cat && r.sym === s.sym && calc(r).status === 'open');
   closeModal();
   if (ex && confirm(`${s.name}은(는) 이미 보유 중인 매매가 있어요.\n거기에 체결을 추가할까요?\n\n(취소를 누르면 새 매매로 시작)`)) {
@@ -1035,7 +1036,7 @@ function renderTrade(id) {
   const c = calc(t), cs = cfg(), own = t.owner === S.user.id, cur = c.cur;
   app().innerHTML = header(esc(t.name || t.sym), { back: '#/trades', noWho: true, right: '<span id="saveState" class="savestate muted small"></span>' }) + `<main class="detail">
   <section class="card hero">
-    <div class="h1row"><span class="muted">${esc(t.sym)} · ${MKT[t.mkt] || esc(t.mkt)}</span>${c.status === 'open' ? '<span class="badge open">보유 중</span>' : c.status === 'closed' ? '<span class="badge">청산</span>' : ''}${t.cat ? `<span class="badge line">📚 공부 · ${esc(t.cat)}</span>` : ''}${own ? '' : `<span class="badge">${esc(userName(t.owner))}의 기록 · 보기 전용</span>`}</div>
+    <div class="h1row"><span class="muted">${esc(t.sym)} · ${MKT[t.mkt] || esc(t.mkt)}</span>${c.status === 'open' ? '<span class="badge open">보유 중</span>' : c.status === 'closed' ? '<span class="badge">청산</span>' : ''}${t.cat ? `<span class="badge line">📚 공부 · ${esc(catName(t.cat))}</span>` : ''}${own ? '' : `<span class="badge">${esc(userName(t.owner))}의 기록 · 보기 전용</span>`}</div>
     ${t.cat && t.ref ? `<div class="muted small refline">출처: ${linkify(t.ref)}</div>` : ''}
     <div class="kpis">
       ${kpi('실현 손익', c.sq ? `<b class="${ud(c.realized)}">${money(c.realized, cur)}</b><small class="${ud(c.ret)}">${pct(c.ret)}</small>` : '<b class="muted">-</b>')}
@@ -1066,7 +1067,7 @@ function renderTrade(id) {
   </section>
   <section class="card"><fieldset ${own ? '' : 'disabled'}>
     <h3>매수 계획·근거</h3>
-    <div class="lbl">분류 <small>— 남의 매매를 공부용으로 넣을 때만 (고르면 내 수익률에서 빠져요)</small></div>${chips('cat', union(allCats(), [t.cat]), t.cat || '', false)}
+    <div class="lbl">분류 <small>— 남의 매매를 공부용으로 넣을 때만 (고르면 내 수익률에서 빠져요)</small></div>${chips('cat', union(allCats().map(c => (c === JAI ? JD : c)), [t.cat]), t.cat || '', false, catName)}
     <label id="refWrap" ${t.cat ? '' : 'hidden'}>출처 <small>(글 제목·링크)</small><input data-bind="ref" value="${esc(t.ref || '')}"></label>
     <div class="lbl">셋업</div>${chips('setup', union(cs.setups, [t.setup]), t.setup, false)}
     <div class="lbl">근거 신호 <small>(여러 개 선택)</small></div>${chips('tags', union(cs.signals, t.tags), t.tags, true)}
@@ -1403,7 +1404,7 @@ function renderDash() {
   ev.filter(e => e.cur === main).forEach(e => { const m = e.date.slice(0, 7); months[m] = (months[m] || 0) + e.pnl; });
   const mk = Object.keys(months).sort().slice(-12), mmax = Math.max(1, ...mk.map(m => Math.abs(months[m])));
   let h = `<div class="seg" id="per" style="margin-bottom:12px">${Object.entries(P).map(([k, [l]]) => `<button data-v="${k}" class="${S.period === k ? 'on' : ''}">${l}</button>`).join('')}</div>`;
-  if (catSel()) h += `<p class="help catnote">📚 <b>${esc(catSel())}</b> 공부 기록만 모은 결과예요. 수량을 모르는 매매는 1주씩 넣은 참고 손익이라, 금액보다 타점·승률·실수를 보세요.</p>`;
+  if (catSel()) h += `<p class="help catnote">📚 <b>${esc(catName(catSel()))}</b> 공부 기록만 모은 결과예요. 수량을 모르는 매매는 1주씩 넣은 참고 손익이라, 금액보다 타점·승률·실수를 보세요.</p>`;
   if (!ev.length && !open.length) h += '<div class="empty">이 기간에 청산한 매매가 없어요.</div>';
   else {
     h += '<div class="stats">';
@@ -1844,7 +1845,7 @@ function importCheck() {
   let list; try { list = importParse($('#imp').value); } catch (e) { box.innerHTML = `<p class="warnbox">${esc(e.message)}</p>`; return; }
   const have = new Set(S.recs.filter(r => r.type === 'trade' && r.owner === S.user.id).map(tradeSig));
   const fresh = list.filter(t => !have.has(tradeSig(t))), dup = list.length - fresh.length;
-  box.innerHTML = `<div class="imprev">${list.map(t => { const c = calc(t), d = have.has(tradeSig(t)); return `<div class="u"><b>${esc(t.name)}</b>${t.cat ? ` <span class="badge line">📚 ${esc(t.cat)}</span>` : ''}<span class="muted small">${md(c.first)}${c.last !== c.first ? ' → ' + md(c.last) : ''} · 체결 ${t.fills.length}건${c.sq ? ' · ' + money(c.realized, c.cur) : ''}${d ? ' · 이미 있음(건너뜀)' : ''}</span></div>`; }).join('')}</div>
+  box.innerHTML = `<div class="imprev">${list.map(t => { const c = calc(t), d = have.has(tradeSig(t)); return `<div class="u"><b>${esc(t.name)}</b>${t.cat ? ` <span class="badge line">📚 ${esc(catName(t.cat))}</span>` : ''}<span class="muted small">${md(c.first)}${c.last !== c.first ? ' → ' + md(c.last) : ''} · 체결 ${t.fills.length}건${c.sq ? ' · ' + money(c.realized, c.cur) : ''}${d ? ' · 이미 있음(건너뜀)' : ''}</span></div>`; }).join('')}</div>
     ${fresh.length ? `<button class="btn primary full" id="impgo">${fresh.length}건 저장</button>` : '<p class="help">모두 이미 들어 있는 기록이에요.</p>'}${dup && fresh.length ? `<p class="help">이미 있는 ${dup}건은 건너뛰어요.</p>` : ''}`;
   if (fresh.length) $('#impgo').onclick = async () => {
     const b = $('#impgo'); b.disabled = true; let n = 0;
