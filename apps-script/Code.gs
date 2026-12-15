@@ -10,7 +10,7 @@
  * [코드를 고친 뒤] 붙여넣기 → 저장 → 배포 → 배포 관리 → 연필 → 버전: 새 버전 → 배포 (URL은 그대로)
  */
 
-var SERVER_VERSION = 3;
+var SERVER_VERSION = 4;
 var TOKEN_DAYS = 90;
 // AI 기록: 키는 [프로젝트 설정 → 스크립트 속성]의 ANTHROPIC_API_KEY에 넣는다(코드·저장소에 넣지 않기)
 var AI_MODEL = 'claude-opus-5-5';
@@ -80,6 +80,7 @@ function handle_(req) {
     case 'search': return search_(req.q);
     case 'daily': return daily_(req.sym, req.mkt, req.from, req.to);
     case 'intraday': return intraday_(req.sym, req.mkt, req.from, req.to);
+    case 'flow': return flow_(req.sym, req.to, req.n);
     case 'export': return export_(me, req.candles);
   }
   throw fail_('BAD', '알 수 없는 요청: ' + a);
@@ -459,6 +460,26 @@ function naverDaily_(code, from, to) {
     bars.push([m[1].slice(0, 4) + '-' + m[1].slice(4, 6) + '-' + m[1].slice(6, 8), o, h, l, c, v[4] || 0]);
   }
   return bars;
+}
+
+// ── 수급: 외국인·기관·개인 순매수 수량 (국내 종목, 네이버) ──
+// to(YYYY-MM-DD)까지의 최근 n거래일(최대 60), 최신 날짜가 먼저. to를 비우면 가장 최근부터.
+// 결과: { rows: [['2026-12-15', 외국인, 기관, 개인, 종가], ...] }
+function flow_(sym, to, n) {
+  sym = String(sym || '').trim(); to = String(to || ''); n = Math.max(1, Math.min(60, Number(n) || 10));
+  if (!/^[0-9A-Za-z]{6}$/.test(sym) || (to && !/^\d{4}-\d{2}-\d{2}$/.test(to))) throw fail_('BAD', '수급 요청 오류');
+  var key = 'F|' + sym + '|' + to + '|' + n, cache = CacheService.getScriptCache(), hit = cache.get(key);
+  if (hit) return JSON.parse(hit);
+  var url = 'https://m.stock.naver.com/api/stock/' + encodeURIComponent(sym) + '/trend?pageSize=' + n;
+  if (to) url += '&bizdate=' + dateStr_(utcMs_(to) + 86400000).replace(/-/g, ''); // 네이버는 이 날짜 '앞'까지를 돌려줌
+  var r = get_(url), arr = null;
+  if (r.code === 200) { try { arr = JSON.parse(r.text); } catch (e) { arr = null; } }
+  if (!arr || !arr.length) return { rows: [] };
+  var nn = function (v) { var x = Number(String(v == null ? '' : v).replace(/[,+]/g, '')); return isFinite(x) ? x : 0; };
+  var rows = arr.map(function (x) { var b = String(x.bizdate || ''); return [b.slice(0, 4) + '-' + b.slice(4, 6) + '-' + b.slice(6, 8), nn(x.foreignerPureBuyQuant), nn(x.organPureBuyQuant), nn(x.individualPureBuyQuant), nn(x.closePrice)]; });
+  var out = { rows: rows };
+  try { cache.put(key, JSON.stringify(out), to && to < nowStr_().slice(0, 10) ? 21600 : 600); } catch (e) { }
+  return out;
 }
 
 // ── 차트: 분봉 ──

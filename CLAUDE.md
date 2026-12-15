@@ -23,10 +23,11 @@
 - 키 이름을 바꾸면 기존 시트 데이터와 내보내기(`exportJSON`의 guide)도 같이 맞출 것.
 
 ## 서버 API (POST, text/plain JSON `{action, token, ...}` → `{ok, data | code, error}`)
-`ping login me logout passwd addUser resetPw list save(rec, meta, base) del search daily intraday export ai(text, images, ctx, history)`
+`ping login me logout passwd addUser resetPw list save(rec, meta, base) del search daily intraday flow(sym, to, n) export ai(text, images, ctx, history)`
 - 로그인: 첫 로그인 = 관리자 생성. 관리자는 `users` 탭 '관리자' 칸이 `Y`(2026-12-14부터 운영자 동근·식장가 둘 다 관리자: 계정 만들기·비번 초기화·공부 분류 같이 보기). 비밀번호는 salt+SHA-256. 토큰은 Script Properties(90일). 각자 계정 유지(운영자 결정, 2026-12-06).
+- 수급(v4, `flow_`): 국내 종목의 외국인·기관·개인 순매수 수량. 네이버 `m.stock.naver.com/api/stock/<코드>/trend?pageSize=n&bizdate=<to 다음 날>`(한 번에 최대 60거래일, bizdate '앞'까지를 돌려줌 → 과거 날짜도 조회 가능). 결과 `{rows:[[날짜, 외국인, 기관, 개인, 종가]]}` 최신 먼저.
 - 차트: 국내 일봉 네이버 `siseJson`, 그 외 야후 v8 chart. 브라우저에서 직접 호출은 CORS로 막혀서 반드시 서버 경유.
-- `me`는 `ai`(키 있음), `aiUse`(이번 달 사용 `{n, usd}`, Script Properties `aiuse:YYYY-MM`), `server`(SERVER_VERSION, 지금 3)도 돌려줌. 화면은 `server`가 2 미만이면 '서버 새 버전 필요' 안내.
+- `me`는 `ai`(키 있음), `aiUse`(이번 달 사용 `{n, usd}`, Script Properties `aiuse:YYYY-MM`), `server`(SERVER_VERSION, 지금 4)도 돌려줌. 화면은 `server`가 2 미만이면 '서버 새 버전 필요' 안내.
 
 ## AI 기록 (화면 `#/ai`, 서버 `ai_`)
 - 모델 `claude-opus-5-5`(운영자가 고름). 키는 Script Properties `ANTHROPIC_API_KEY`(운영자가 직접 넣음, 코드·저장소·대화에 쓰지 않기). 하루 한도 `AI_DAILY`(사람당 100).
@@ -43,7 +44,7 @@
 - 아래 탭: **분석**(첫 화면 `#/home`, `renderHome`) · **타점**(`#/trades`, 매매 기록 목록) · 일지 · 수익률 · 설정(AI 기록 탭은 키 있을 때만).
 - 분석 화면(위에서부터): 🤖 JAI 볼 자리(후보 카드: 종가·구간 막대·'지금 구간 안/구간까지 n%'·근거/주의 접기·📈 차트에 돌파선과 구간 선) → 📊 수급 분석(동반 순매수·순매도 막대, 해석 줄) → 🎯 최근 타점(나와 친구의 실전 매매 5건: 첫 매수 시각·가격, 적어 둔 근거, 결과 %, 자동 타점 분석 꼬리표) → 📌 매매 계획 · 💡 투자 신념(`planBoardHTML`).
   - JAI 카드는 노트 글을 `jaiParse`로 읽어 그림(■ 제목과 '1. 종목 종가(등락) [⑤ · 관심] 구간 A~B (돌파선 C)', '근거:', '주의:', '동반 순매수 상위: 이름(외 +n억·기 +n억)' 줄 형식에 의존). 차트용 숫자만 기록의 `d`(`{v, date, next, fd, p:[[이름,코드,시장,종가,등락,구간아래,구간위,돌파선,패턴,관심]], w:[…대기], l:[…], t:[일수,후보수,닿음,버팀,평균]}`)에서 가져옴. 글을 못 읽으면 글 그대로 보여 줌.
-  - 자동 타점 분석(`entryAna`, `loadEntryAna`): 첫 매수가 일봉에서 어떤 자리였는지 화면이 직접 계산(돌파선 대비·몇 번째 눌림·전일까지의 5·20일선 대비·당일 범위 위치·갭·거래량 배수·매수 뒤 5거래일 최고/최저). 매매 상세에도 🎯 타점 분석 카드(`#eana`, `study`가 있는 공부 매매는 기존 📊 타점 당시 상황 카드). 수급은 서버에 조회 기능이 없어서 아직 안 들어감(넣으려면 Code.gs에 네이버 trend 조회 액션 추가 + 재배포 필요).
+  - 자동 타점 분석(`entryAna`, `loadEntryAna`): 첫 매수가 일봉에서 어떤 자리였는지 화면이 직접 계산(돌파선 대비·몇 번째 눌림·전일까지의 5·20일선 대비·당일 범위 위치·갭·거래량 배수·매수 뒤 5거래일 최고/최저). 매매 상세에도 🎯 타점 분석 카드(`#eana`, `study`가 있는 공부 매매는 기존 📊 타점 당시 상황 카드). 서버가 v4 이상이면 전일·당일 외국인·기관 수급도 붙음(`getFlow`·`entryFlow`, 금액 = 순매수 수량×그날 종가 어림, 전일 동반 순매수/순매도는 꼬리표).
 - 타점 목록: 보유/청산 묶음 없이 가장 최근에 들어간 타점 순. 줄마다 첫 매수 '날짜 시각 매수 가격' + 적어 둔 근거 + 결과는 수익률(%)을 크게(금액은 작게), 진행 중이면 이후 최고·최저(%). 거르기: 전체 / 복기 필요 / A급 타점 / ⭐ 모범 / 진행 중.
 - 게시판(2026-12-07 운영자 요청. 2026-12-16부터 분석 화면 아래쪽, 그 전에는 매매 목록 맨 위): 📌 매매 계획 = 내 일지 `plan` 중 가장 가까운 미래 날짜 → 오늘 → 가장 최근(`boardPlan`), '■'로 시작하는 줄은 굵게. 💡 투자 신념 = 내 설정 기록의 `beliefs`(한 줄에 하나, 첫 화면에서 바로 고침). 접힘 상태는 localStorage `sj_bplan`·`sj_bbelief`. 일지 칸은 글 길이만큼 자동으로 늘어남.
 - 기록 보기 기본값은 '모두'(`S.who='all'`, 운영자 요청 2026-12-06). 수익률은 모두 합친 값 + '사람별' 표.

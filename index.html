@@ -736,11 +736,28 @@ function entryAna(b, date, price) {
   if (aft.length) rows.push([`매수 뒤 ${aft.length}거래일`, `최고 ${p1(pc(Math.max(...aft.map(r => r[2])), price))} · 최저 ${p1(pc(Math.min(...aft.map(r => r[3])), price))}`]);
   return { rows, tags };
 }
+// 타점 분석에 전일·당일 외국인·기관 수급을 붙임(금액 = 순매수 수량 × 그날 종가 어림). rows: [[날짜, 외국인, 기관, 개인, 종가]] 최신 먼저
+const getFlow = (sym, to) => { const k = 'F|' + sym + '|' + to; if (!CH.mem[k]) CH.mem[k] = api('flow', { sym, to, n: 5 }).then(r => r.rows || []).catch(e => { delete CH.mem[k]; throw e; }); return CH.mem[k]; };
+function entryFlow(a, rows, date) {
+  const eok = v => (v > 0 ? '+' : '') + Math.round(v / 1e8).toLocaleString('ko-KR') + '억', amt = r => `외국인 ${eok(r[1] * r[4])} · 기관 ${eok(r[2] * r[4])}`;
+  const d0 = rows.find(r => r[0] === date), d1 = rows.find(r => r[0] < date), at = a.rows.findIndex(r => /^매수 뒤/.test(r[0])), add = [];
+  if (d1) {
+    add.push([`전일 수급 (${md(d1[0])})`, amt(d1)]);
+    if (d1[1] > 0 && d1[2] > 0) a.tags.push(['g', '전일 외국인·기관 동반 순매수']);
+    else if (d1[1] < 0 && d1[2] < 0) a.tags.push(['b', '전일 외국인·기관 동반 순매도']);
+  }
+  if (d0) add.push(['당일 수급', amt(d0)]);
+  if (!d0 && !d1) add.push(['수급', '그 날짜의 수급 자료가 없어요']);
+  a.rows.splice(at < 0 ? a.rows.length : at, 0, ...add);
+}
 const eaTags = a => a.tags.map(([k, t]) => `<span class="ea ${k}">${esc(t)}</span>`).join('');
 async function loadEntryAna(t) {
   const fb = firstBuy(t); if (!fb) return null;
   const k = t.id + '|' + fb.date + '|' + fb.price;
-  if (EA[k] === undefined) { try { EA[k] = entryAna(await getDaily(t), fb.date, num(fb.price)); } catch (e) { return null; } }
+  if (EA[k] === undefined) {
+    try { EA[k] = entryAna(await getDaily(t), fb.date, num(fb.price)); } catch (e) { return null; }
+    if (EA[k] && S.server >= 4 && t.mkt !== 'US') { try { entryFlow(EA[k], await getFlow(t.sym, fb.date), fb.date); } catch (e) { } } // 수급은 서버 v4부터
+  }
   return EA[k];
 }
 async function fillEntryAna() {
@@ -753,7 +770,7 @@ async function fillEntryAna() {
 async function drawEntryAna(t) {
   const el = $('#eana'); if (!el) return;
   const a = await loadEntryAna(t), fb = firstBuy(t); if (!a || !fb || !document.body.contains(el)) return;
-  el.innerHTML = `<h3>🎯 타점 분석 <small class="muted">(자동 · 첫 매수 ${md(fb.date)} ${px(fb.price, curOf(t))})</small></h3><div class="eas" style="margin:0 0 8px">${eaTags(a)}</div>${a.rows.map(([k, v]) => `<div class="srow"><span class="muted">${esc(k)}</span><span>${esc(v)}</span></div>`).join('')}<p class="muted small" style="margin:8px 0 0">주덕 학습 기준으로 본 자리예요. 돌파선 = 거래량이 1.5배 넘게 붙으며 넘긴 이전 20일 고가, 이평선은 전일까지의 값.</p>`;
+  el.innerHTML = `<h3>🎯 타점 분석 <small class="muted">(자동 · 첫 매수 ${md(fb.date)} ${px(fb.price, curOf(t))})</small></h3><div class="eas" style="margin:0 0 8px">${eaTags(a)}</div>${a.rows.map(([k, v]) => `<div class="srow"><span class="muted">${esc(k)}</span><span>${esc(v)}</span></div>`).join('')}<p class="muted small" style="margin:8px 0 0">주덕 학습 기준으로 본 자리예요. 돌파선 = 거래량이 1.5배 넘게 붙으며 넘긴 이전 20일 고가, 이평선은 전일까지의 값${S.server >= 4 ? ', 수급 금액은 순매수 수량×종가 어림' : ''}.</p>`;
   el.hidden = false;
 }
 function entriesHomeHTML() {
