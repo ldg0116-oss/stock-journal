@@ -222,6 +222,19 @@ details.board.plan{border-color:rgba(139,123,255,.45)}
 .ea.b{color:#ffb35c;border-color:rgba(245,165,36,.45)}
 .ea.t{color:#c9bfff;border-color:rgba(139,123,255,.5);background:rgba(139,123,255,.1);font-weight:600}
 .jhow{margin:8px 0 0;font-size:13px;line-height:1.5;color:#c9ced8}.jhow b{color:#c9bfff;margin-right:4px}
+.htab{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#0f1217;border:1px solid var(--line);border-radius:14px;padding:5px;margin-bottom:12px}
+.htab button{border:0;background:none;color:var(--muted);font:inherit;font-size:15.5px;font-weight:700;border-radius:10px;padding:9px 6px;cursor:pointer}
+.htab button small{display:block;font-size:11.5px;font-weight:500;margin-top:1px}
+.htab button.on{background:var(--card2);color:var(--text);box-shadow:0 0 0 1px var(--line)}
+.jpl{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 0}
+.jpl div{background:#0f1217;border:1px solid var(--line);border-radius:9px;padding:7px 4px;text-align:center;min-width:0}
+.jpl span{display:block;font-size:11px;color:var(--muted)}.jpl b{display:block;font-size:14px;margin:2px 0;white-space:nowrap}.jpl small{display:block;font-size:10.5px;color:var(--muted);line-height:1.3}
+.jpl .b{border-color:rgba(51,209,122,.5)}.jpl .b b{color:#7ee2a2}.jpl .s b{color:var(--up)}.jpl .x b{color:var(--down)}
+.jrec{margin:8px 0 0;font-size:12.5px;color:#c9ced8;line-height:1.5}
+.ttw{overflow-x:auto}.tt{width:100%;border-collapse:collapse;font-size:12.5px}
+.tt th,.tt td{padding:7px 4px;border-top:1px solid var(--line);text-align:right;white-space:nowrap;font-weight:600}
+.tt thead th{border-top:0;color:var(--muted);font-size:11.5px}.tt th:first-child{text-align:left;white-space:normal;min-width:84px}
+.tt small{display:block;font-size:10.5px;color:var(--muted);font-weight:400}
 .vsum{margin:0 0 4px;font-size:14.5px;font-weight:600;line-height:1.5}
 .vt{border-top:1px solid var(--line);padding:9px 0}.vt1{display:flex;align-items:center;gap:6px;margin-bottom:2px}.vt1 .sp{flex:1}
 .item .t3{margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -656,6 +669,8 @@ function jaiParse(note) {
   (ps ? ps.lines : []).forEach(l => {
     const m = l.match(/^(\d+)\.\s+(.+?)\s+([\d,.]+)\(([+-]?[\d.]+)%\)\s+\[(.+?)\]\s+구간\s+([\d,.]+)~([\d,.]+)(?:\s+\(돌파선\s+([\d,.]+)\))?/), p = picks[picks.length - 1];
     if (m) picks.push({ name: m[2], c: n0(m[3]), chg: +m[4], tag: m[5], zl: n0(m[6]), zh: n0(m[7]), line: n0(m[8]), good: [], bad: [] });
+    else if (p && /^\s*타점:/.test(l)) p.plan = l.replace(/^\s*타점:\s*/, '').split(' · ').map(x => { const q = x.match(/^(매수|1차 매도|2차 매도|손절)\s+([\d,.]+)\s*(.*)$/); return q ? { k: q[1], v: q[2], t: q[3].replace(/^\((.*)\)$/, '$1') } : null; }).filter(Boolean);
+    else if (p && /^\s*성적:/.test(l)) p.rec = l.replace(/^\s*성적:\s*/, '');
     else if (p && /^\s*기법:/.test(l)) p.how = l.replace(/^\s*기법:\s*/, '');
     else if (p && /^\s*근거:/.test(l)) p.good = l.replace(/^\s*근거:\s*/, '').split(' · ');
     else if (p && /^\s*주의:/.test(l)) p.bad = l.replace(/^\s*주의:\s*/, '').split(' · ');
@@ -669,17 +684,24 @@ function jaiParse(note) {
     while ((x = re.exec(m[2]))) flow[m[1] === '매수' ? 'buy' : 'sell'].push({ name: x[1].trim(), f: n0(x[2]), i: n0(x[3]) });
   });
   // 가상 매매(JAI가 준 타점대로 했다면): 규칙·누적·기법별 줄 + '이름 [기법] 진입 → 결과' 줄
-  const vt = { rule: '', sum: '', tech: [], rows: [] };
+  const vt = { rule: '', sum: '', tech: [], rows: [], etc: [] };
   bul(find(/^가상 매매/)).forEach(l => {
     let m;
     if ((m = l.match(/^규칙:\s*(.+)$/))) vt.rule = m[1];
     else if ((m = l.match(/^누적:\s*(.+)$/))) vt.sum = m[1];
     else if ((m = l.match(/^기법별\s+(.+)$/))) vt.tech.push(m[1]);
     else if ((m = l.match(/^(.+?) \[(.+?)\] (\d+\/\d+) 미진입:\s*(.+)$/))) vt.rows.push({ name: m[1], tech: m[2], ent: m[3], st: '미진입', res: m[4] });
-    else if ((m = l.match(/^(.+?) \[(.+?)\] (.+?) → (.+)$/))) { const r = m[4], p = r.match(/([+-]\d+(?:\.\d+)?)%/), k = r.match(/^(진행 중 \d+일째|\d+\/\d+ (?:익절|손절|기한 정리))/); vt.rows.push({ name: m[1], tech: m[2], ent: m[3], st: k ? k[1] : '', ret: p ? +p[1] : null, res: r.replace(/^.*?%\s*/, '') }); }
+    else if ((m = l.match(/^(.+?) \[(.+?)\] (.+?) → (.+)$/))) { const r = m[4], p = r.match(/([+-]\d+(?:\.\d+)?)%/), k = r.match(/^(진행 중 \d+일째|\d+\/\d+ (?:익절|손절|기한 정리|정리))/); vt.rows.push({ name: m[1], tech: m[2], ent: m[3], st: k ? k[1] : '', ret: p ? +p[1] : null, res: r.replace(/^.*?%\s*/, '') }); }
+    else vt.etc.push(l);
+  });
+  // 기법별 성적: '이름: 과거 +0.45%(2,518건) / 가상 - / 두 분 +3.8%(1건) / 주덕 -'
+  const ts = find(/^기법별 성적/), tech = { rows: [], etc: [] };
+  bul(ts).forEach(l => {
+    const m = l.match(/^(.+?): 과거 (.+?) \/ 가상 (.+?) \/ 두 분 (.+?) \/ 주덕 (.+)$/);
+    if (m) tech.rows.push([m[1], ...m.slice(2).map(x => { const q = x.match(/^([+-][\d.]+)%\(([\d,]+)건\)/); return q ? { r: +q[1], t: q[1] + '%', n: q[2] } : null; })]); else tech.etc.push(l);
   });
   const hd = secs[0] || { h: '', lines: [] }, hm = hd.h.match(/JAI\s+(.+?)\s+볼 종목\s*[—-]\s*(.+)$/), cs = find(/대조/);
-  return { ok: !!(ps && hm), next: hm ? hm[1] : '', basis: hm ? hm[2] : '', mk: bul({ lines: hd.lines.filter(l => /^\s*-/.test(l)) }), op: bul(find(/^JAI 의견/)), picks, none, waits: find(/^대기/), lead: find(/갭하락/), brk: find(/^돌파 직전/), holds: find(/^보류/), flow, vt, cmp: cs ? { h: cs.h, lines: bul(cs) } : null };
+  return { ok: !!(ps && hm), next: hm ? hm[1] : '', basis: hm ? hm[2] : '', mk: bul({ lines: hd.lines.filter(l => /^\s*-/.test(l)) }), op: bul(find(/^JAI 의견/)), picks, none, waits: find(/^대기/), lead: find(/갭하락/), brk: find(/^돌파 직전/), obs: find(/^관찰/), holds: find(/^보류/), flow, vt, tech, cmp: cs ? { h: cs.h, lines: bul(cs) } : null };
 }
 function jaiHomeHTML() {
   const j = jaiLatest();
@@ -692,21 +714,30 @@ function jaiHomeHTML() {
     const tags = p.tag.split(' · '), lo = Math.min(p.zl, p.c) * 0.97, hi = Math.max(p.zh, p.c, p.line) * 1.03, x = v => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
     const st = p.c > p.zh ? `<span class="badge">구간까지 ${p1((p.zh / p.c - 1) * 100)}</span>` : p.c < p.zl ? '<span class="badge warn">구간 아래</span>' : '<span class="badge ok">지금 구간 안</span>';
     return `<div class="jp"><div class="jp1"><span class="jno">${i + 1}</span><b>${esc(p.name)}</b><span class="badge line">${esc(pat[tags[0]] || tags[0])}</span>${tags.includes('관심') ? '<span class="badge line">관심</span>' : ''}<span class="sp"></span><span class="jpx">${px(p.c)} <small class="${ud(p.chg)}">${p1(p.chg)}</small></span></div>
-      ${p.how ? `<p class="jhow"><b>기법</b> ${esc(p.how)}</p>` : ''}
+      ${p.plan && p.plan.length ? `<div class="jpl">${p.plan.map(q => `<div class="${q.k === '매수' ? 'b' : q.k === '손절' ? 'x' : 's'}"><span>${esc(q.k)}</span><b>${esc(q.v)}</b><small>${esc(q.t)}</small></div>`).join('')}</div>` : p.how ? `<p class="jhow"><b>기법</b> ${esc(p.how)}</p>` : ''}
+      ${p.rec ? `<p class="jrec">📊 ${esc(p.rec)}</p>` : ''}
       <div class="zbar" aria-hidden="true"><i class="zz" style="left:${x(p.zl).toFixed(1)}%;width:${(x(p.zh) - x(p.zl)).toFixed(1)}%"></i>${p.line ? `<i class="zl" style="left:${x(p.line).toFixed(1)}%"></i>` : ''}<i class="zc" style="left:${x(p.c).toFixed(1)}%"></i></div>
-      <div class="jz"><span>지켜볼 구간 <b>${px(p.zl)} ~ ${px(p.zh)}</b></span>${p.line ? `<span class="muted small">돌파선 ${px(p.line)}</span>` : ''}${st}</div>
-      <details class="jwd" ${i ? '' : 'open'}><summary>근거 ${p.good.length} · 주의 ${p.bad.length}</summary><ul class="jw">${p.good.map(g => `<li class="g">${esc(g)}</li>`).join('')}${p.bad.map(b => `<li class="b">${esc(b)}</li>`).join('')}</ul></details>
+      <div class="jz"><span>${p.plan ? '매수 구간' : '지켜볼 구간'} <b>${px(p.zl)} ~ ${px(p.zh)}</b></span>${p.line ? `<span class="muted small">돌파선 ${px(p.line)}</span>` : ''}${st}</div>
+      <details class="jwd" ${i ? '' : 'open'}><summary>${p.plan ? '기법 · ' : ''}근거 ${p.good.length} · 주의 ${p.bad.length}</summary>${p.plan && p.how ? `<p class="jhow"><b>기법</b> ${esc(p.how)}</p>` : ''}<ul class="jw">${p.good.map(g => `<li class="g">${esc(g)}</li>`).join('')}${p.bad.map(b => `<li class="b">${esc(b)}</li>`).join('')}</ul></details>
       ${D[p.name] ? `<button class="link" data-jch="${esc(p.name)}">📈 차트에서 구간 보기</button><div class="chart sm jch" hidden></div>` : ''}</div>`;
   };
   const sub = (s, label) => (s && s.lines.length ? `<details class="jsub"><summary>${label} <span class="badge">${s.lines.length}</span></summary><ul class="jw plain">${li(s.lines.map(l => l.replace(/^\s*-\s*/, '')))}</ul></details>` : '');
   return `<section class="card jai"><div class="cardh"><h3>🤖 JAI · ${esc(P.next)} 볼 자리</h3><span class="sp"></span><span class="muted small">${esc(P.basis)}</span></div>
     ${P.mk.length ? `<ul class="jw plain mk">${li(P.mk)}</ul>` : ''}
     ${P.picks.map(pick).join('') || `<p class="help">${esc(P.none.join(' ') || '오늘은 기준에 맞는 종목이 없어요.')}</p>`}
+    ${P.picks.length && P.none.length ? `<p class="muted small" style="margin:10px 0 0">${esc(P.none.join(' '))}</p>` : ''}
     ${P.op.length ? `<div class="jop"><b>💬 JAI 의견 — 계획·관심 종목과 맞춰 보면</b><ul class="jw plain">${li(P.op)}</ul></div>` : ''}
-    ${sub(P.waits, '⏳ 대기 — 막 돌파, 첫 눌림을 기다릴 구간')}${sub(P.lead, '📉 갭하락 출발이면 볼 자리')}${sub(P.brk, '🚀 돌파 직전')}${sub(P.holds, '✋ 보류 — 계획·관심 종목 중 기준에 안 맞는 것')}
-    ${P.cmp ? `<details class="jsub"><summary>🔁 ${esc(P.cmp.h.replace(/\s*\(.*$/, ''))} — 전날 정한 구간은 어땠나</summary><ul class="jw plain">${li(P.cmp.lines)}</ul></details>` : ''}
+    ${sub(P.waits, '⏳ 대기 — 매수가까지 많이 남은 것')}${sub(P.obs, '👀 관찰 — 기법 자리지만 조건이 안 맞는 것')}${sub(P.lead, '📉 갭하락 출발이면 볼 자리')}${sub(P.brk, '🚀 돌파 직전')}${sub(P.holds, '✋ 보류 — 계획·관심 종목 중 기준에 안 맞는 것')}
     <div class="brow"><button class="btn sm" id="jaiall">지난 JAI·기준 보기</button></div>
-    <p class="muted small" style="margin:8px 0 0">매수 추천이 아니라, 주덕 학습 기준에 맞는 자리인지 점검한 기록이에요.</p></section>`;
+    <p class="muted small" style="margin:8px 0 0">배운 기준에 맞는 자리와 값을 적은 기록이에요. 사고파는 결정은 직접 하세요.</p></section>`;
+}
+function cmpHomeHTML() { // 복기: 전 거래일에 준 타점이 어떻게 됐나
+  const j = jaiLatest(); if (!j) return '';
+  const C = jaiParse(j.note).cmp, rows = [], etc = [];
+  (C ? C.lines : []).forEach(l => { const m = l.match(/^(.+?) \[(.+?)\]: (.+)$/); if (m) { const r = m[3].match(/손익 ([+-][\d.]+)%/); rows.push({ name: m[1], tech: m[2], txt: m[3], ret: r ? +r[1] : null }); } else etc.push(l); });
+  const sum = etc.find(l => /^요약:/.test(l)), rest = etc.filter(l => l !== sum);
+  return `<section class="card jai"><div class="cardh"><h3>🔁 ${C ? esc(C.h.replace(/\s*\(.*$/, '').replace(/\s*대조$/, '')) : '지난 타점 복기'}</h3><span class="sp"></span><span class="muted small">JAI가 준 타점</span></div>
+    ${C ? `${sum ? `<p class="vsum">${esc(sum.replace(/^요약:\s*/, ''))}</p>` : ''}${rows.map(r => `<div class="vt"><div class="vt1"><b>${esc(r.name)}</b><span class="badge line">${esc(r.tech)}</span><span class="sp"></span>${r.ret != null ? `<b class="${ud(r.ret)}">${p1(r.ret)}</b>` : '<span class="muted small">안 삼</span>'}</div><div class="small" style="color:#c9ced8">${esc(r.txt)}</div></div>`).join('')}${rest.length ? `<ul class="jw plain">${li(rest)}</ul>` : ''}` : '<p class="help" style="margin:0">오늘 준 타점의 결과가 다음 장 마감 뒤에 여기에 올라와요.</p>'}</section>`;
 }
 function vtHomeHTML() {
   const j = jaiLatest(); if (!j) return '';
@@ -715,10 +746,19 @@ function vtHomeHTML() {
   const go = V.rows.filter(r => r.st !== '미진입'), no = V.rows.filter(r => r.st === '미진입');
   return `<section class="card"><div class="cardh"><h3>🧪 JAI 타점대로 했다면</h3><span class="sp"></span><span class="muted small">가상 매매 · ${md(j.date)}까지</span></div>
     ${V.sum ? `<p class="vsum">${esc(V.sum)}</p>` : ''}
-    ${V.tech.length ? `<ul class="jw plain">${li(V.tech.map(x => '기법별 ' + x))}</ul>` : ''}
+    ${V.tech.length || V.etc.length ? `<ul class="jw plain">${li([...V.tech.map(x => '기법별 ' + x), ...V.etc])}</ul>` : ''}
     ${go.map(row).join('')}
     ${no.length ? `<details class="jsub"><summary>미진입 <span class="badge">${no.length}</span></summary>${no.map(row).join('')}</details>` : ''}
     ${V.rule ? `<p class="muted small" style="margin:10px 0 0">규칙: ${esc(V.rule)}</p>` : ''}</section>`;
+}
+function techHomeHTML() {
+  const j = jaiLatest(); if (!j) return '';
+  const T = jaiParse(j.note).tech; if (!T.rows.length) return '';
+  const cell = c => (c ? `<td class="${ud(c.r)}">${esc(c.t)}<small>${esc(c.n)}건</small></td>` : '<td class="muted">-</td>');
+  return `<section class="card"><div class="cardh"><h3>🏁 기법별 성적</h3><span class="sp"></span><span class="muted small">비용 뺀 평균</span></div>
+    <div class="ttw"><table class="tt"><thead><tr><th>기법</th><th>과거</th><th>가상</th><th>두 분</th><th>주덕</th></tr></thead><tbody>${T.rows.map(r => `<tr><th>${esc(r[0])}</th>${r.slice(1).map(cell).join('')}</tr>`).join('')}</tbody></table></div>
+    ${T.etc.length ? `<ul class="jw plain">${li(T.etc)}</ul>` : ''}
+    <p class="muted small" style="margin:8px 0 0">과거 = 2025년부터 전 종목에서 그 자리마다 기계적으로 샀을 때 · 가상 = JAI가 낸 신호를 따라간 결과 · 두 분/주덕 = 실제 매매를 첫 매수 자리로 나눈 것. 건수가 적은 칸은 참고만 하세요.</p></section>`;
 }
 function flowHomeHTML() {
   const j = jaiLatest(); if (!j) return '';
@@ -834,14 +874,21 @@ async function jaiChart(btn) {
     el.innerHTML = '';
     const r = paintChart(el, candles, t, { cur: 'KRW', pos: 0 }, true, 86400);
     if (a[7]) r.cs.createPriceLine({ price: a[7], color: '#c86bff', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '돌파선' });
-    r.cs.createPriceLine({ price: a[6], color: '#33d17a', lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: '구간 위' });
-    r.cs.createPriceLine({ price: a[5], color: '#33d17a', lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: '구간 아래' });
+    const ln = (v, c, t) => v && r.cs.createPriceLine({ price: v, color: c, lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: t });
+    if (a.length > 12) { ln(a[6], '#33d17a', '매수'); ln(a[10], '#f2485b', '1차 매도'); ln(a[11], '#f2485b', '2차 매도'); ln(a[12], '#3f8cff', '손절'); }
+    else { ln(a[6], '#33d17a', '구간 위'); ln(a[5], '#33d17a', '구간 아래'); }
     r.ch.timeScale().setVisibleLogicalRange({ from: Math.max(0, candles.length - 60), to: candles.length + 6 });
     (CH.extra = CH.extra || []).push(r.ch); el.dataset.done = '1';
   } catch (e) { el.innerHTML = `<span class="muted small">${esc(e.message || '차트를 못 불러왔어요')}</span>`; }
 }
+// 예상 = 다음 거래일에 볼 것(JAI 후보·수급·매매 계획), 복기 = 지난 것(준 타점 결과·가상 매매·내 타점·기법별 성적). 운영자 요청 2026-12-16
 function renderHome() {
-  app().innerHTML = header('분석', { refresh: 1, noWho: true }) + `<main class="home">${jaiHomeHTML()}${vtHomeHTML()}${flowHomeHTML()}${entriesHomeHTML()}${planBoardHTML()}</main>`;
+  const tab = ls('sj_htab') === 'review' ? 'review' : 'plan', j = jaiLatest(), P = j ? jaiParse(j.note) : null;
+  const sub = { plan: P && P.ok ? P.next : '다음 거래일', review: j ? md(j.date) + '까지' : '지난 타점' };
+  app().innerHTML = header('분석', { refresh: 1, noWho: true }) + `<main class="home">
+    <div class="htab" role="tablist">${[['plan', '🔮 예상'], ['review', '🔁 복기']].map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-ht="${k}">${l}<small>${esc(sub[k])}</small></button>`).join('')}</div>
+    ${tab === 'plan' ? jaiHomeHTML() + flowHomeHTML() + planBoardHTML() : cmpHomeHTML() + vtHomeHTML() + entriesHomeHTML() + techHomeHTML()}</main>`;
+  $$('[data-ht]').forEach(b => { b.onclick = () => { ls('sj_htab', b.dataset.ht); killCharts(); renderHome(); window.scrollTo(0, 0); }; });
   bindBoard(true);
   const ja = $('#jaiall'); if (ja) ja.onclick = () => { S.who = 'cat:' + JAI; ls('sj_who', S.who); location.hash = '#/trades'; };
   $$('[data-jch]').forEach(b => { b.onclick = () => jaiChart(b); });
