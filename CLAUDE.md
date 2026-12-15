@@ -74,6 +74,7 @@
 - 실제 매매의 기법별 수익률: `state/trades.json`(동근·식장가·주덕 체결)을 첫 매수 자리로 기법에 나눠 집계(`classifyTrade`, 추정). 운영자가 대화로 주는 매매·주덕 타점은 시트에 기록한 뒤 여기에도 넣기(매일 작업도 새 매매를 합침).
 
 ## 공부 기록 넣기 (주덕 등 남의 매매일지)
+- **운영자가 매일 주덕의 시황·타점·관점을 대화로 붙여 줌** → 그날 노트 `jc_ldg0116_주덕_<날짜>`에 `■ 시황` / `■ 타점` / `■ 관점` 제목으로 정리(분석 탭 맨 위 '주덕 의견' 카드에 그대로 나옴). Claude의 점검·학습 메모는 제목을 '장전 점검'이나 '학습 정리'로 시작하면 카드에서 빠짐. 대답도 주덕 의견 정리 → JU AI 의견 순서로.
 - 운영자가 글 요약·차트 캡처를 주면 Claude가 JSON을 만들어 배포 앱 설정 → '기록 한꺼번에 넣기'에 붙여넣고 '확인하기' → 'N건 저장'. 형식: `{"trades":[{sym,name,mkt,cat,ref,setup,tags,plan,review,star,fills:[{side,date,time,price,qty,fee,grade,tf,kind,note}]}]}` (`importParse`). 같은 종목·분류·체결이 이미 있으면 건너뜀.
 - 브라우저 도구의 `form_input`은 JSON 글자를 거부함 → 칸을 누르고 `computer type`으로 입력.
 - 수급(외국인·기관·개인 순매수 수량, 날짜별)은 네이버 `https://m.stock.naver.com/api/stock/<종목코드>/trend?pageSize=10`(JSON: `bizdate foreignerPureBuyQuant organPureBuyQuant individualPureBuyQuant`). 일봉·분봉은 로컬 테스트 서버의 `daily`·`intraday`로 받아 `study` 특징을 계산.
