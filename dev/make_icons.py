@@ -2,8 +2,8 @@
 import os, struct, zlib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-BG, PANEL = (13, 15, 19), (24, 27, 36)
-RED, BLUE, VIOLET = (242, 72, 91), (63, 140, 255), (139, 123, 255)
+BG = (10, 14, 22)
+RED, BLUE, GOLD = (240, 68, 82), (74, 140, 255), (223, 192, 132)
 
 
 def png(path, w, h, px):
@@ -34,14 +34,13 @@ def icon(size, name):
                         i = (y * size + x) * 3
                         px[i:i + 3] = bytes(c)
 
-    rect(14, 14, 86, 86, PANEL)
     # 캔들: (가운데x, 몸통 위, 몸통 아래, 꼬리 위, 꼬리 아래, 색)
     for cx, bt, bb, wt, wb, c in [(33, 52, 70, 46, 76, BLUE), (50, 40, 60, 33, 66, RED), (67, 26, 50, 20, 56, RED)]:
         rect(cx - 1.4, wt, cx + 1.4, wb, c)
         rect(cx - 6, bt, cx + 6, bb, c)
-    line(24, 62, 42, 50, VIOLET, 3.2)
-    line(42, 50, 58, 40, VIOLET, 3.2)
-    line(58, 40, 77, 24, VIOLET, 3.2)
+    line(24, 62, 42, 50, GOLD, 3.2)
+    line(42, 50, 58, 40, GOLD, 3.2)
+    line(58, 40, 77, 24, GOLD, 3.2)
     png(os.path.join(ROOT, name), size, size, px)
 
 
