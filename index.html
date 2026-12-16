@@ -232,7 +232,7 @@ a.vt{display:block;text-decoration:none;color:inherit}
 .jpl{grid-template-columns:repeat(4,1fr);margin:12px 0 0}
 
 .jpl span{display:block;font-size:12px;color:var(--muted)}.jpl b{display:block;font-size:15px;margin:2px 0;white-space:nowrap}.jpl small{display:block;font-size:11px;color:var(--muted);line-height:1.3}
-.jpl .b b{color:#84dcb4}.jpl .s b{color:var(--up)}.jpl .x b{color:var(--down)}
+.jpl b.sm{font-size:12.5px;letter-spacing:-.03em;margin:4px 0}.jpl .b b{color:#84dcb4}.jpl .s b{color:var(--up)}.jpl .x b{color:var(--down)}
 .jrec{margin:8px 0 0;font-size:13.5px;color:var(--sub);line-height:1.5}
 .ttw{overflow-x:auto}.tt{width:100%;border-collapse:collapse;font-size:14px}
 .tt th,.tt td{padding:7px 4px;border-top:1px solid var(--line);text-align:right;white-space:nowrap;font-weight:600}
@@ -847,15 +847,16 @@ const jdLatest = () => catNotes(JD).filter(r => !r.kind && r.note).sort((a, b) =
 // 칸마다 모양을 다르게: 시황 = 한 줄 요약('한줄:')·지표 칸('지표: 다우 -1.62% · …')·칩('오른 것:' '내린 것:')·이름표 줄 / 타점 = '종목 +3.2%: 글' / 관점 = '[묶음] 종목: 글'
 function jdSecHTML(x) {
   const L = x.lines.map(l => l.replace(/^\s*[-·•]\s*/, '').trim()), cp = t => t.split(' · ').map(y => { const m = y.match(/^(.+?)\s*([+-][\d.]+%)(.*)$/); return `<span class="badge">${m ? `${esc(m[1])} <b class="${m[2][0] === '+' ? 'up' : 'down'}">${m[2]}</b>${esc(m[3])}` : esc(y)}</span>`; }).join('');
-  if (/^타점/.test(x.h)) { const etc = []; return L.map(l => { const m = l.match(/^(.+?)\s+([+-][\d.]+)%:\s*(.+)$/); if (!m) { etc.push('- ' + l); return ''; } return `<div class="vt"><div class="vt1"><b>${esc(m[1])}</b><span class="sp"></span><b class="${ud(+m[2])}">${esc(m[2])}%</b></div><div class="small" style="color:var(--sub)">${esc(m[3])}</div></div>`; }).join('') + (etc.length ? `<div class="rich">${richHTML(etc.join('\n'))}</div>` : ''); }
+  if (/^(타점|따로 오른)/.test(x.h)) { const etc = []; return L.map(l => { const m = l.match(/^(.+?)\s+([+-][\d.]+)%:\s*(.+)$/); if (!m) { etc.push('- ' + l); return ''; } return `<div class="vt"><div class="vt1"><b>${esc(m[1])}</b><span class="sp"></span><b class="${ud(+m[2])}">${esc(m[2])}%</b></div><div class="small" style="color:var(--sub)">${esc(m[3])}</div></div>`; }).join('') + (etc.length ? `<div class="rich">${richHTML(etc.join('\n'))}</div>` : ''); }
+  if (/^강한 테마/.test(x.h) && L.some(l => /^\[[^\]]+\] 종목: /.test(l))) { let g = ''; return L.map(l => { const m = l.match(/^\[([^\]]{1,14})\] (종목|이유): (.+)$/); if (!m) return `<div class="rich">${richHTML('- ' + l)}</div>`; const hd = m[1] === g ? '' : `<div class="rich"><h5>${esc(m[1])}</h5></div>`; g = m[1]; return hd + (m[2] === '종목' ? `<div class="onight" style="margin-top:4px">${cp(m[3])}</div>` : `<div class="small" style="color:var(--sub);margin:8px 0 4px">${esc(m[3])}</div>`); }).join(''); }
   if (!/^(시황|시장|한눈에|미국|국내|주요 이슈|이번 주 일정|출처)/.test(x.h)) return `<div class="rich">${richHTML(x.lines.join('\n'))}</div>`;
-  let a = '', b = ''; const etc = [];
+  let a = '', b = '', pd = ''; const etc = [];
   L.forEach(l => { const m = l.match(/^([^:]{1,12}): (.+)$/);
     if (!m) etc.push('- ' + l); else if (m[1] === '한줄') a += `<div class="ohead">${esc(m[2])}</div>`;
     else if (m[1] === '지표') a += `<div class="mtiles">${m[2].split(' · ').map(y => { const q = y.match(/^(.+?)\s*([+-][\d.]+)%$/); return q ? `<div><span>${esc(q[1])}</span><b class="${ud(+q[2])}">${esc(q[2])}%</b></div>` : ''; }).join('')}</div>`;
     else if (m[1] === '수준') a += `<div class="onight">${m[2].split(' · ').map(y => { const q = y.match(/^(.+)\s([\d,.]+\S*)$/); return `<span class="badge">${q ? `${esc(q[1])} <b>${esc(q[2])}</b>` : esc(y)}</span>`; }).join('')}</div>`;
     else if (/^(오른|내린) 것$/.test(m[1])) a += `<div class="onight"><span class="badge line">${esc(m[1])}</span>${cp(m[2])}</div>`;
-    else b += `<i class="${{ 확인: 'same', 미확인: 'care', 참고: 'learn' }[m[1]] || 'k'}">${esc(m[1])}</i><span>${esc(m[2])}</span>`; });
+    else { const same = /^\d/.test(m[1]) && m[1] === pd; pd = m[1]; b += `<i class="${{ 확인: 'same', 미확인: 'care', 참고: 'learn' }[m[1]] || 'k'}"${same ? ' style="visibility:hidden"' : ''}>${esc(m[1])}</i><span>${esc(m[2])}</span>`; } });
   return a + (b ? `<div class="ol" style="margin-top:12px">${b}</div>` : '') + (etc.length ? `<div class="rich">${richHTML(etc.join('\n'))}</div>` : '');
 }
 function secsOf(note) {
@@ -869,7 +870,7 @@ function secsOf(note) {
 // 시황 칸: ■ 제목마다 카드 하나. 줄 모양은 jdSecHTML과 같음('확인:'=뉴스로 확인, '미확인:'=채널 글에만 있음)
 const newsLatest = () => catNotes(NEWS).filter(r => r.note).sort((a, b) => b.date.localeCompare(a.date))[0];
 function newsHTML() {
-  const n = newsLatest(), IC = { 한눈에: '<em class="ic i-globe"></em>', 미국: '<em class="cc">US</em>', 국내: '<em class="cc">KR</em>', '강한 테마': '<em class="ic i-flame"></em>', '주요 이슈': '<em class="ic i-pin"></em>', '이번 주 일정': '<em class="ic i-cal"></em>' };
+  const n = newsLatest(), IC = { 한눈에: '<em class="ic i-globe"></em>', 미국: '<em class="cc">US</em>', 국내: '<em class="cc">KR</em>', '강한 테마': '<em class="ic i-flame"></em>', '주요 이슈': '<em class="ic i-pin"></em>', '이번 주 일정': '<em class="ic i-cal"></em>', '다가오는 일정': '<em class="ic i-cal"></em>', '따로 오른 종목': '<em class="ic i-up"></em>' };
   if (!n) return '<section class="card"><h3><em class="ic i-news"></em> 시황</h3><p class="help" style="margin:0">아침마다 텔레그램 채널과 뉴스를 모아 정리해서 여기에 올려요.</p></section>';
   const S1 = secsOf(n.note), src = S1.find(x => /^출처/.test(x.h)), when = n.at ? ` · ${esc(n.at)}` : '';
   return S1.filter(x => x !== src).map((x, i) => { const m = x.h.match(/^(.+?)\s*(?:\((.+)\))?$/), k = m ? m[1] : x.h; return `<section class="card${i ? '' : ' news1'}"><div class="cardh"><h3>${IC[k] || '<em class="ic i-news"></em>'} ${esc(k)}</h3><span class="sp"></span><span class="muted small">${esc((m && m[2]) || '')}${i ? '' : when}</span></div>${jdSecHTML(x)}${k === '주요 이슈' ? '<p class="muted small" style="margin:12px 0 0">확인 = 뉴스로도 확인한 것 · 미확인 = 채널 글에만 있는 것</p>' : ''}</section>`; }).join('') +
@@ -885,22 +886,26 @@ function jdHomeHTML() {
     <div class="brow"><a class="btn sm" href="#/notes/${encodeURIComponent(JD)}">지난 글 보기</a></div></section>`;
 }
 // JU AI 의견: 한눈에 보이게(운영자 요청 2026-12-16 '서술형보다 정리해서'). 의견 줄의 머리말로 나눔. 머리말이 없는 옛 글은 예전처럼 점 목록
+// '타점: 종목 | 종가(등락) | 매수 값(%) · 1차 매도 … · 2차 매도 … · 손절 … | 일봉: … | 주봉: …' = 후보는 아니지만 자리를 잡아 본 종목 / '먼저: …' = 후보 가운데 걸리는 점이 적은 것
 // '한줄: …' / '밤사이: 나스닥 -0.87% · …' / '값: 종목 | 5일선 579,000(-5.1%) · 10일선 … | 표시' / '같음: …' '다름: …'(주덕 관점과) / '조심: …' / '배움: …'
 function opHTML(P) {
-  const G = { 한줄: [], 밤사이: [], 값: [], 같음: [], 다름: [], 조심: [], 배움: [] }, etc = [];
-  P.op.forEach(l => { const m = l.match(/^(한줄|밤사이|값|같음|다름|조심|배움):\s*(.+)$/); if (m) G[m[1]].push(m[2]); else etc.push(l); });
+  const G = { 한줄: [], 밤사이: [], 값: [], 같음: [], 다름: [], 타점: [], 조심: [], 배움: [], 먼저: [] }, etc = [];
+  P.op.forEach(l => { const m = l.match(/^(한줄|밤사이|값|같음|다름|타점|조심|배움|먼저):\s*(.+)$/); if (m) G[m[1]].push(m[2]); else etc.push(l); });
   const old = etc.length === P.op.length, cond = P.mk.filter(l => !/^시장:/.test(l)), mk = cond.length ? `<details class="jwd"><summary>시장 조건 보기</summary><ul class="jw plain">${li(cond)}</ul></details>` : '';
   if (old) return P.op.length ? `<div class="jop" style="margin-top:4px"><b><em class="ic i-chat"></em> 이렇게 봐요</b><ul class="jw plain">${li(P.op)}</ul></div>${mk}` : mk;
   const rows = G.값.filter(l => !P.picks.some(p => p.name === l.split(' | ')[0].trim())).map(l => { const c = l.split(' | ').map(x => x.trim()), st = (c[1] || '').split(' · ').map(x => x.match(/^(.+?)\s+([\d,]+)(?:\(([+-][\d.]+)%\))?$/)).filter(Boolean), n = Math.max(1, st.length);
     const bd = c[2] ? `<span class="badge ${/후보/.test(c[2]) ? 'ok' : /조심|약함/.test(c[2]) ? 'warn' : 'line'}">${esc(c[2])}</span>` : '';
     return (st.length ? st : [['', c[1] || '', '', '']]).map((x, i) => `<tr class="${i ? '' : 'f'}">${i ? '' : `<td class="n" rowspan="${n}"><b>${esc(c[0])}</b>${bd}</td>`}<td class="k">${esc(x[1])}</td><td class="p">${esc(x[2])}</td><td class="${x[3] ? ud(+x[3]) : 'muted'}">${x[3] ? esc(x[3]) + '%' : '-'}</td></tr>`).join(''); }).join('');
+  const spot = l => { const c = l.split(' | ').map(x => x.trim()), m = (c[1] || '').match(/^([\d,]+)\(([+-][\d.]+)%\)$/), T = (c[2] || '').split(' · ').map(x => x.match(/^(매수|1차 매도|2차 매도|손절) ([\d,]+)(?:\((.+)\))?$/)).filter(Boolean);
+    return `<div class="jp"><div class="jp1"><b>${esc(c[0])}</b><span class="sp"></span><span class="jpx">${m ? `${esc(m[1])} <small class="${ud(+m[2])}">${esc(m[2])}%</small>` : esc(c[1] || '')}</span></div>${T.length ? `<div class="jpl">${T.map(q => `<div class="${q[1] === '매수' ? 'b' : q[1] === '손절' ? 'x' : 's'}"><span>${esc(q[1])}</span><b${q[2].length > 8 ? ' class="sm"' : ''}>${esc(q[2])}</b><small>${esc(q[3] ? (q[1] === '매수' ? '종가에서 ' : '') + q[3] : '')}</small></div>`).join('')}</div>` : ''}<div class="rich" style="margin-top:8px;font-size:14px">${richHTML(c.slice(3).map(x => '- ' + x).join('\n'))}</div></div>`; };
   const tag = (k, cls) => G[k].map(t => `<i class="${cls}">${k}</i><span>${esc(t)}</span>`).join(''), jd = tag('같음', 'same') + tag('다름', 'diff'), ca = tag('조심', 'care') + tag('배움', 'learn');
   return `${G.한줄.map(t => `<div class="ohead">${esc(t)}</div>`).join('')}${mk}
     ${rows ? `<div class="oh"><em class="ic i-map"></em> 주덕 관점 종목, JU AI가 계산한 자리</div><table class="ot"><thead><tr><th>종목</th><th>자리</th><th>값</th><th>종가에서</th></tr></thead><tbody>${rows}</tbody></table>` : ''}
     ${jd ? `<div class="oh"><em class="ic i-scale"></em> 주덕 관점과 비교</div><div class="ol">${jd}</div>` : ''}
+    ${G.타점.length ? `<div class="oh"><em class="ic i-target"></em> 자리를 잡아 본 종목 <span class="badge">관찰</span></div>${G.타점.map(spot).join('')}` : ''}
     ${ca ? `<div class="oh"><em class="ic i-warn"></em> 조심할 것·배운 것</div><div class="ol">${ca}</div>` : ''}
     ${etc.length ? `<ul class="jw plain">${li(etc)}</ul>` : ''}
-    ${P.picks.length ? '<div class="oh"><em class="ic i-target"></em> JU AI 후보</div>' : ''}`;
+    ${P.picks.length ? '<div class="oh"><em class="ic i-target"></em> JU AI 후보</div>' : ''}${G.먼저.length ? `<div class="ol" style="margin-bottom:10px">${tag('먼저', 'same')}</div>` : ''}`;
 }
 // 지수 시세판(분석 맨 위): 코스피·코스닥 값, 등락, 최근 40거래일 선, 20일선 위·아래. 서버 일봉(네이버 지수, 서버가 1시간 기억)을 쓰고, 못 받으면 JU AI 노트의 값으로
 const IX = { at: 0 }, IDX = [['KOSPI', '코스피'], ['KOSDAQ', '코스닥']];
@@ -930,7 +935,7 @@ function jaiHomeHTML() {
     const tags = p.tag.split(' · '), lo = Math.min(p.zl, p.c) * 0.97, hi = Math.max(p.zh, p.c, p.line) * 1.03, x = v => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
     const st = p.c > p.zh ? `<span class="badge">구간까지 ${p1((p.zh / p.c - 1) * 100)}</span>` : p.c < p.zl ? '<span class="badge warn">구간 아래</span>' : '<span class="badge ok">지금 구간 안</span>';
     return `<div class="jp"><div class="jp1"><span class="jno">${i + 1}</span><b>${esc(p.name)}</b><span class="badge line">${esc(pat[tags[0]] || tags[0])}</span>${tags.includes('주덕 종목') ? '<span class="badge line">주덕 종목</span>' : ''}<span class="sp"></span><span class="jpx">${px(p.c)} <small class="${ud(p.chg)}">${p1(p.chg)}</small></span></div>
-      ${p.plan && p.plan.length ? `<div class="jpl">${p.plan.map(q => `<div class="${q.k === '매수' ? 'b' : q.k === '손절' ? 'x' : 's'}"><span>${esc(q.k)}</span><b>${esc(q.v)}</b><small>${esc(q.t)}</small></div>`).join('')}</div>` : p.how ? `<p class="jhow"><b>기법</b> ${esc(p.how)}</p>` : ''}
+      ${p.plan && p.plan.length ? `<div class="jpl">${p.plan.map(q => `<div class="${q.k === '매수' ? 'b' : q.k === '손절' ? 'x' : 's'}"><span>${esc(q.k)}</span><b${q.v.length > 8 ? ' class="sm"' : ''}>${esc(q.v)}</b><small>${esc(q.t)}</small></div>`).join('')}</div>` : p.how ? `<p class="jhow"><b>기법</b> ${esc(p.how)}</p>` : ''}
       ${p.rec ? `<p class="jrec">${esc(p.rec)}</p>` : ''}
       <div class="zbar" aria-hidden="true"><i class="zz" style="left:${x(p.zl).toFixed(1)}%;width:${(x(p.zh) - x(p.zl)).toFixed(1)}%"></i>${p.line ? `<i class="zl" style="left:${x(p.line).toFixed(1)}%"></i>` : ''}<i class="zc" style="left:${x(p.c).toFixed(1)}%"></i></div>
       <div class="jz"><span>${p.plan ? '매수 구간' : '지켜볼 구간'} <b>${px(p.zl)} ~ ${px(p.zh)}</b></span>${p.line ? `<span class="muted small">돌파선 ${px(p.line)}</span>` : ''}${st}</div>
