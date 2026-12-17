@@ -731,7 +731,7 @@ function bindCatBoard(c) {
   };
 }
 // ── 강의 노트: 기본 원칙·매매법을 한 편씩. {kind:'lec', no, group, title, lead(한 줄 요약), note, pic(그림 좌표)} ──
-const LGRP = ['기본 원칙', '사는 자리', '파는 법', '실제 사례', '영상에서 나온 기법'], LICO = { '기본 원칙': '<em class="ic i-compass"></em>', '사는 자리': '<em class="ic i-target"></em>', '파는 법': '<em class="ic i-coin"></em>', '실제 사례': '<em class="ic i-search"></em>', '영상에서 나온 기법': '<em class="ic i-play"></em>' };
+const LGRP = ['기본 원칙', '사는 자리', '파는 법', '실전 타점 강의', '실제 사례', '영상에서 나온 기법'], LNM = { '영상에서 나온 기법': '강의 영상' }, LICO = { '실전 타점 강의': '<em class="ic i-flame"></em>', '기본 원칙': '<em class="ic i-compass"></em>', '사는 자리': '<em class="ic i-target"></em>', '파는 법': '<em class="ic i-coin"></em>', '실제 사례': '<em class="ic i-search"></em>', '영상에서 나온 기법': '<em class="ic i-play"></em>' };
 const lecNotes = () => catNotes(LEC).filter(r => r.kind === 'lec' && r.title).sort((a, b) => String(a.no).localeCompare(String(b.no)));
 // 그림: 시트에 있는 짧은 좌표 목록을 그려 줌. 만드는 곳은 private/lecture/draw.js(형식 설명도 거기)
 function picSVG(p) {
@@ -748,13 +748,15 @@ function picSVG(p) {
   }).join('');
   return `<svg class="pic" viewBox="0 0 340 ${n(p.h) || 180}" role="img" aria-label="설명 그림">${body}</svg>`;
 }
-const lecBody = r => `${r.pic ? picSVG(r.pic) : ''}<div class="rich">${richHTML(r.note)}</div>${r.owner === S.user.id ? `<div class="brow"><button class="btn sm" data-ledit="${esc(r.id)}">고치기</button></div>` : ''}`;
+// 강의에 딸린 것: url = 강의 영상 주소(https만), ref = 실제 매매 id들(매매 상세의 분봉 차트로)
+const lecLinks = r => { const T = (r.ref || []).map(id => S.recs.find(t => t.id === id && t.type === 'trade')).filter(Boolean), u = /^https:\/\//.test(r.url || ''); return u || T.length ? `<div class="brow" style="flex-wrap:wrap;justify-content:flex-start">${u ? `<a class="btn sm primary" href="${esc(r.url)}" target="_blank" rel="noopener"><em class="ic i-play"></em> 영상 보기</a>` : ''}${T.map(t => `<a class="btn sm" href="#/trade/${encodeURIComponent(t.id)}">${esc(t.name)} 실제 차트</a>`).join('')}</div>` : ''; };
+const lecBody = r => `${r.pic ? picSVG(r.pic) : ''}<div class="rich">${richHTML(r.note)}</div>${lecLinks(r)}${r.owner === S.user.id ? `<div class="brow"><button class="btn sm" data-ledit="${esc(r.id)}">고치기</button></div>` : ''}`;
 function lecList(q) {
   const L = lecNotes(), T = L[0] && L[0].no === '01' ? L[0] : null, k = q.trim().toLowerCase(), hit = r => !k || [r.title, r.lead, r.note, r.group].some(x => String(x || '').toLowerCase().includes(k)), A = L.filter(r => (k || r !== T) && hit(r));
   const item = r => `<details class="lc" ${k && A.length <= 3 ? 'open' : ''}><summary><i class="lno">${esc(r.no)}</i><div><b>${esc(r.title)}</b><small>${esc(r.lead || '')}</small></div></summary><div class="lb">${lecBody(r)}</div></details>`;
   const G = [...LGRP, ...new Set(A.map(r => r.group).filter(g => !LGRP.includes(g)))];
   return (!k && T ? `<section class="card lec ltop"><div class="cardh"><h3><em class="ic i-pin"></em> ${esc(T.title)}</h3></div>${T.lead ? `<div class="ohead">${esc(T.lead)}</div>` : ''}${lecBody(T)}</section>` : '') +
-    G.map(g => { const a = A.filter(r => r.group === g); return a.length ? `<section class="card lec"><div class="cardh"><h3>${LICO[g] || '<em class="ic i-book"></em>'} ${esc(g)}</h3><span class="sp"></span><span class="muted small">${a.length}편</span></div>${a.map(item).join('')}</section>` : ''; }).join('') +
+    G.map(g => { const a = A.filter(r => r.group === g); return a.length ? `<section class="card lec"><div class="cardh"><h3>${LICO[g] || '<em class="ic i-book"></em>'} ${esc(LNM[g] || g)}</h3><span class="sp"></span><span class="muted small">${a.length}편</span></div>${a.map(item).join('')}</section>` : ''; }).join('') +
     (k && !A.length ? '<div class="empty">찾는 내용이 없어요.</div>' : '');
 }
 function renderLecture() {
