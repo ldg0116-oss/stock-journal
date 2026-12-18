@@ -77,6 +77,7 @@ input[type=date],input[type=time]{min-height:42px}
 .badge.ok{color:#84dcb4;border-color:rgba(74,194,142,.35);background:rgba(74,194,142,.08)}
 .badge.warn{color:#f0ab77;border-color:rgba(233,150,84,.45);background:transparent}
 .badge.line{background:transparent}
+.jwr{margin-top:8px;font-size:13.5px;color:var(--sub)}.jwr .badge{margin-right:4px}.jg{font-size:13px;font-weight:600;color:var(--acc);margin:12px 0 2px;letter-spacing:-.2px}
 .grade{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:6px;font-size:12px;font-weight:800;margin-right:2px}
 .gA{background:rgba(74,194,142,.2);color:#84dcb4}.gB{background:rgba(233,150,84,.18);color:#e6cf9c}.gC{background:rgba(240,68,82,.18);color:#ff7f8a}
 .toolbar{display:flex;gap:8px;align-items:center}.toolbar input{margin:0}
@@ -807,7 +808,7 @@ function jaiParse(note) {
   (ps ? ps.lines : []).forEach(l => {
     const m = l.match(/^(\d+)\.\s+(.+?)\s+([\d,.]+)\(([+-]?[\d.]+)%\)\s+\[(.+?)\]\s+구간\s+([\d,.]+)~([\d,.]+)(?:\s+\(돌파선\s+([\d,.]+)\))?/), p = picks[picks.length - 1];
     if (m) picks.push({ name: m[2], c: n0(m[3]), chg: +m[4], tag: m[5], zl: n0(m[6]), zh: n0(m[7]), line: n0(m[8]), good: [], bad: [] });
-    else if (p && /^\s*타점:/.test(l)) p.plan = l.replace(/^\s*타점:\s*/, '').split(' · ').map(x => { const q = x.match(/^(매수|1차 매도|2차 매도|손절)\s+([\d,.]+)\s*(.*)$/); return q ? { k: q[1], v: q[2], t: q[3].replace(/^\((.*)\)$/, '$1') } : null; }).filter(Boolean);
+    else if (p && /^\s*타점:/.test(l)) p.plan = l.replace(/^\s*타점:\s*/, '').split(' · ').map(x => { const q = x.match(/^(매수|1차 매도|2차 매도|매도|손절)\s+([\d,.]+)\s*(.*)$/); return q ? { k: q[1], v: q[2], t: q[3].replace(/^\((.*)\)$/, '$1') } : null; }).filter(Boolean);
     else if (p && /^\s*성적:/.test(l)) p.rec = l.replace(/^\s*성적:\s*/, '');
     else if (p && /^\s*기법:/.test(l)) p.how = l.replace(/^\s*기법:\s*/, '');
     else if (p && /^\s*근거:/.test(l)) p.good = l.replace(/^\s*근거:\s*/, '').split(' · ');
@@ -898,13 +899,16 @@ function opHTML(P) {
   const rows = G.값.filter(l => !P.picks.some(p => p.name === l.split(' | ')[0].trim())).map(l => { const c = l.split(' | ').map(x => x.trim()), st = (c[1] || '').split(' · ').map(x => x.match(/^(.+?)\s+([\d,]+)(?:\(([+-][\d.]+)%\))?$/)).filter(Boolean), n = Math.max(1, st.length);
     const bd = c[2] ? `<span class="badge ${/후보/.test(c[2]) ? 'ok' : /조심|약함/.test(c[2]) ? 'warn' : 'line'}">${esc(c[2])}</span>` : '';
     return (st.length ? st : [['', c[1] || '', '', '']]).map((x, i) => `<tr class="${i ? '' : 'f'}">${i ? '' : `<td class="n" rowspan="${n}"><b>${esc(c[0])}</b>${bd}</td>`}<td class="k">${esc(x[1])}</td><td class="p">${esc(x[2])}</td><td class="${x[3] ? ud(+x[3]) : 'muted'}">${x[3] ? esc(x[3]) + '%' : '-'}</td></tr>`).join(''); }).join('');
-  const spot = (l, sec) => { const c = l.split(' | ').map(x => x.trim()), sc = sec ? c.shift() : '', m = (c[1] || '').match(/^([\d,]+)\(([+-][\d.]+)%\)$/), T = (c[2] || '').split(' · ').map(x => x.match(/^(매수|1차 매도|2차 매도|손절) ([\d,]+)(?:\((.+)\))?$/)).filter(Boolean);
-    return `<div class="jp"><div class="jp1"><b>${esc(c[0])}</b>${sc ? `<span class="badge line">${esc(sc)}</span>` : ''}<span class="sp"></span><span class="jpx">${m ? `${esc(m[1])} <small class="${ud(+m[2])}">${esc(m[2])}%</small>` : esc(c[1] || '')}</span></div>${T.length ? `<div class="jpl">${T.map(q => `<div class="${q[1] === '매수' ? 'b' : q[1] === '손절' ? 'x' : 's'}"><span>${esc(q[1])}</span><b${q[2].length > 8 ? ' class="sm"' : ''}>${esc(q[2])}</b><small>${esc(q[3] ? (q[1] === '매수' ? '종가에서 ' : '') + q[3] : '')}</small></div>`).join('')}</div>` : ''}<div class="rich" style="margin-top:8px;font-size:14px">${richHTML(c.slice(3).map(x => '- ' + x).join('\n'))}</div></div>`; };
+  const spot = (l, sec) => { const c = l.split(' | ').map(x => x.trim()), sc = sec ? c.shift() : '', m = (c[1] || '').match(/^([\d,]+)\(([+-][\d.]+)%\)$/), T = (c[2] || '').split(' · ').map(x => x.match(/^(매수|1차 매도|2차 매도|매도|손절) ([\d,]+)(?:\((.+)\))?$/)).filter(Boolean), wr = c.slice(3).find(x => /^승률:/.test(x)), wt = wr && (wr.match(/^승률:\s*([ABC])등급/) || [])[1];
+    return `<div class="jp"><div class="jp1"><b>${esc(c[0])}</b>${sc ? `<span class="badge line">${esc(sc)}</span>` : ''}<span class="sp"></span><span class="jpx">${m ? `${esc(m[1])} <small class="${ud(+m[2])}">${esc(m[2])}%</small>` : esc(c[1] || '')}</span></div>${T.length ? `<div class="jpl">${T.map(q => `<div class="${q[1] === '매수' ? 'b' : q[1] === '손절' ? 'x' : 's'}"><span>${esc(q[1])}</span><b${q[2].length > 8 ? ' class="sm"' : ''}>${esc(q[2])}</b><small>${esc(q[3] ? (q[1] === '매수' ? '종가에서 ' : '') + q[3] : '')}</small></div>`).join('')}</div>` : ''}${wr ? `<div class="jwr"><span class="badge ${wt === 'A' ? 'ok' : wt === 'C' ? 'warn' : 'line'}">${esc(wt || '')}등급</span> ${esc(wr.replace(/^승률:\s*[ABC]등급\s*·\s*/, '예상 승률 '))}</div>` : ''}<div class="rich" style="margin-top:8px;font-size:14px">${richHTML(c.slice(3).filter(x => x !== wr).map(x => '- ' + x).join('\n'))}</div></div>`; };
+  // 주력은 예상 승률 등급별로 묶음(12/18 운영자 요청). 등급이 없는 옛 글은 그대로
+  const tierOf = l => (l.match(/\| 승률:\s*([ABC])등급/) || [])[1], TN = { A: '승률 높음 · A등급 (과거 66% 이상)', B: '승률 보통 · B등급 (60~66%)', C: '승률 낮음 · C등급 (60% 아래·자료 부족)' };
+  const mainsHTML = () => G.주력.some(tierOf) ? `<p class="help" style="margin:2px 0 6px">예상 승률 = 같은 조건의 과거 승률(+3% 전부 매도·-5% 손절 기준, 본전 약 65%). 비중은 JU AI 가상 매매 안의 값이고 투자 권유가 아니에요.</p>` + ['A', 'B', 'C'].map(k => { const a = G.주력.filter(l => (tierOf(l) || 'C') === k); return a.length ? `<div class="jg">${TN[k]}</div>${a.map(l => spot(l, 1)).join('')}` : ''; }).join('') : G.주력.map(l => spot(l, 1)).join('');
   const tag = (k, cls) => G[k].map(t => `<i class="${cls}">${k}</i><span>${esc(t)}</span>`).join(''), jd = tag('같음', 'same') + tag('다름', 'diff'), ca = tag('조심', 'care') + tag('배움', 'learn');
   return `${G.한줄.map(t => `<div class="ohead">${esc(t)}</div>`).join('')}${mk}
     ${rows ? `<div class="oh"><em class="ic i-map"></em> 주덕 관점 종목, JU AI가 계산한 자리</div><table class="ot"><thead><tr><th>종목</th><th>자리</th><th>값</th><th>종가에서</th></tr></thead><tbody>${rows}</tbody></table>` : ''}
     ${jd ? `<div class="oh"><em class="ic i-scale"></em> 주덕 관점과 비교</div><div class="ol">${jd}</div>` : ''}
-    ${G.주력.length ? `<div class="oh"><em class="ic i-target"></em> JU AI 주력 <span class="badge">섹터마다 1개</span></div>${G.주력.map(l => spot(l, 1)).join('')}` : ''}
+    ${G.주력.length ? `<div class="oh"><em class="ic i-target"></em> JU AI 주력 <span class="badge">섹터마다 1개</span></div>${mainsHTML()}` : ''}
     ${G.타점.length ? `<div class="oh"><em class="ic i-target"></em> 자리를 잡아 본 종목 <span class="badge">관찰</span></div>${G.타점.map(l => spot(l)).join('')}` : ''}
     ${ca ? `<div class="oh"><em class="ic i-warn"></em> 조심할 것·배운 것</div><div class="ol">${ca}</div>` : ''}
     ${etc.length ? `<ul class="jw plain">${li(etc)}</ul>` : ''}
@@ -1123,7 +1127,7 @@ async function jaiChart(btn) {
     const r = paintChart(el, candles, t, { cur: 'KRW', pos: 0 }, true, 86400);
     if (a[7]) r.cs.createPriceLine({ price: a[7], color: '#c86bff', lineWidth: 1, lineStyle: 2, axisLabelVisible: true, title: '돌파선' });
     const ln = (v, c, t) => v && r.cs.createPriceLine({ price: v, color: c, lineWidth: 1, lineStyle: 0, axisLabelVisible: true, title: t });
-    if (a.length > 12) { ln(a[6], '#33d17a', '매수'); ln(a[10], '#f04452', '1차 매도'); ln(a[11], '#f04452', '2차 매도'); ln(a[12], '#4a8cff', '손절'); }
+    if (a.length > 12) { ln(a[6], '#33d17a', '매수'); ln(a[10], '#f04452', a[11] ? '1차 매도' : '매도 +3%'); ln(a[11], '#f04452', '2차 매도'); ln(a[12], '#4a8cff', '손절'); }
     else { ln(a[6], '#33d17a', '구간 위'); ln(a[5], '#33d17a', '구간 아래'); }
     r.ch.timeScale().setVisibleLogicalRange({ from: Math.max(0, candles.length - 60), to: candles.length + 6 });
     (CH.extra = CH.extra || []).push(r.ch); el.dataset.done = '1';
