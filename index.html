@@ -527,7 +527,7 @@ const NEWS = '시황'; // 텔레그램 공개 채널 + 뉴스 검색으로 Claud
 const LEC = '강의'; // 주식강의 노트(2026-12-16 운영자 요청). 'jc_<아이디>_강의_<번호>' 기록 한 개가 한 편. 글은 시트에만 있고 이 파일에는 넣지 않음(유료 강의)
 const JD = '주덕', catName = c => (c === JAI ? 'JU AI' : c);
 const catSel = () => (String(S.who).startsWith('cat:') ? S.who.slice(4) : '');
-const othersCat = r => r.cat === LEC && !!S.user && r.owner !== S.user.id && !S.user.admin; // 관리자가 아니면 남의 강의 노트는 아예 안 씀(분석·공부 기록은 모두 봄, 운영자 요청 2026-12-21)
+const othersCat = r => false; // 남의 공부 기록·강의 노트도 모두 봄(보기 전용). 관리자는 계정 관리만(운영자 요청 2026-12-21)
 const NOTEC = [JAI, NEWS, LEC]; // 노트만 있는 분류: 타점 탭의 보기 목록에는 안 나옴
 const tradeCats = () => union(cfg().cats, S.recs.filter(r => r.type === 'trade' && r.cat).map(r => r.cat)).filter(c => !NOTEC.includes(c));
 const visible = r => {
@@ -551,7 +551,7 @@ function header(title, o = {}) {
 function bindHeader() { const w = $('#whoSel'); if (w) w.onchange = () => { S.who = w.value; ls('sj_who', S.who); route(); }; }
 let navCount = 0;
 function goBack(fb) { if (navCount > 0) history.back(); else location.hash = fb; }
-const canLec = () => !!(S.user && S.user.admin); // 강의 탭은 관리자만(운영자 요청 2026-12-21). 기록 보관함은 강의만 빼고 모두 봄
+const canLec = () => !!S.user; // 강의 탭·기록 보관함은 모두 봄(운영자 요청 2026-12-21: 관리자 기능만 빼고 권한은 다)
 function setNav(p) { $('#nav').style.display = S.user ? '' : 'none'; const an = $('#nav a[data-p="ai"]'); if (an) an.hidden = !S.ai; /* AI 탭은 키가 있을 때만(유료) */ const ln = $('#nav a[data-p="lecture"]'); if (ln) ln.hidden = !canLec(); $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.p === p)); }
 function modal(html) { const w = $('#modal'); w.innerHTML = `<div class="sheet" role="dialog">${html}</div>`; w.classList.add('on'); w.onclick = e => { if (e.target === w) closeModal(); }; document.body.classList.add('noscroll'); return w.firstElementChild; }
 function closeModal() { const w = $('#modal'); w.classList.remove('on'); w.innerHTML = ''; document.body.classList.remove('noscroll'); }
@@ -694,7 +694,7 @@ function bindBoard() {
   };
 }
 
-// ── 기록 보관함(#/notes/<분류>): 날짜별 노트(글 요약·관점·예상·시황) + 타점에서 배운 것·기준 검증. 모두 봄(남의 것은 보기 전용, 강의만 관리자). 들어가는 곳은 강의 탭 아래와 분석 탭의 '지난 …' 버튼 ──
+// ── 기록 보관함(#/notes/<분류>): 날짜별 노트(글 요약·관점·예상·시황) + 타점에서 배운 것·기준 검증. 모두 봄(남의 것은 보기 전용). 들어가는 곳은 강의 탭 아래와 분석 탭의 '지난 …' 버튼 ──
 // 기록: type 'journal' + cat. id 'jc_<아이디>_<분류>_<날짜>'(note), 학습 정리는 '..._learn'(kind 'learn')
 const cnId = (c, key) => 'jc_' + S.user.id + '_' + c + '_' + key;
 const catNotes = c => S.recs.filter(r => r.type === 'journal' && r.cat === c);

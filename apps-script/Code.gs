@@ -189,7 +189,7 @@ function resetPw_(me, id, pw) {
 }
 
 // ── 기록 (매매·일지·설정) ──
-// me가 있으면 남의 강의 노트(cat '강의', 유료 자료)는 관리자에게만 돌려준다. 다른 공부 분류(주덕·JU AI·시황 등)는 모두 봄(운영자 요청 2026-12-21)
+// 모든 기록을 돌려준다. 공부 분류·강의 노트도 모두 봄(고치기는 주인만, save_·del_). 관리자는 계정 관리만(운영자 요청 2026-12-21)
 function list_(me) {
   var out = [];
   rows_('records').forEach(function (r) {
@@ -197,7 +197,6 @@ function list_(me) {
     try {
       var d = JSON.parse(r[8]);
       d.id = String(r[0]); d.owner = String(r[1]); d.type = String(r[2]); d.updated = Number(r[6]) || 0;
-      if (me && d.cat === '강의' && d.owner !== me.id && !me.admin) return;
       out.push(d);
     } catch (e) { /* 깨진 줄은 건너뜀 */ }
   });
