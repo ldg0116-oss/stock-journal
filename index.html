@@ -550,7 +550,8 @@ function header(title, o = {}) {
 function bindHeader() { const w = $('#whoSel'); if (w) w.onchange = () => { S.who = w.value; ls('sj_who', S.who); route(); }; }
 let navCount = 0;
 function goBack(fb) { if (navCount > 0) history.back(); else location.hash = fb; }
-function setNav(p) { $('#nav').style.display = S.user ? '' : 'none'; const an = $('#nav a[data-p="ai"]'); if (an) an.hidden = !S.ai; /* AI 탭은 키가 있을 때만(유료) */ $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.p === p)); }
+const canLec = () => !!(S.user && S.user.admin); // 강의 탭(기록 보관함 포함)은 관리자만(운영자 요청 2026-12-21)
+function setNav(p) { $('#nav').style.display = S.user ? '' : 'none'; const an = $('#nav a[data-p="ai"]'); if (an) an.hidden = !S.ai; /* AI 탭은 키가 있을 때만(유료) */ const ln = $('#nav a[data-p="lecture"]'); if (ln) ln.hidden = !canLec(); $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.p === p)); }
 function modal(html) { const w = $('#modal'); w.innerHTML = `<div class="sheet" role="dialog">${html}</div>`; w.classList.add('on'); w.onclick = e => { if (e.target === w) closeModal(); }; document.body.classList.add('noscroll'); return w.firstElementChild; }
 function closeModal() { const w = $('#modal'); w.classList.remove('on'); w.innerHTML = ''; document.body.classList.remove('noscroll'); }
 function chips(path, options, val, multi, lb = o => o) {
@@ -591,6 +592,7 @@ function route() {
   if (S.edit && !keep) { flushSave(S.edit); S.edit = null; }
   if (S.page !== h) { S.page = h; window.scrollTo(0, 0); }
   if (catSel() && !tradeCats().includes(catSel())) S.who = 'all'; // 예전에 고른 노트 분류(JU AI·시황)는 이제 강의 탭의 기록 보관함에서 봄
+  if ((page === 'lecture' || page === 'notes') && !canLec()) { location.replace('#/home'); return; } // 관리자가 아니면 주소로 들어와도 첫 화면으로
   setNav(page === 'trade' ? 'trades' : page === 'notes' ? 'lecture' : page);
   if (page === 'lecture') renderLecture();
   else if (page === 'notes') renderNotes(arg);
@@ -1171,7 +1173,7 @@ function renderHome() {
 function renderTrades() {
   app().innerHTML = header('타점 기록', { refresh: 1 }) + `<main>
     <div class="toolbar"><input id="tq" type="search" placeholder="종목·셋업·태그 검색" value="${esc(S.tf.q)}"><button class="btn primary" onclick="newTrade()">+ 새 매매</button></div>
-    ${catSel() ? `<p class="help catnote"><b>${esc(catSel())}</b>의 매매예요. 내 기록에는 안 섞여요.${catNotes(catSel()).length ? ` <a href="#/notes/${encodeURIComponent(catSel())}">글·배운 것 보기</a>` : ''}</p>` : ''}
+    ${catSel() ? `<p class="help catnote"><b>${esc(catSel())}</b>의 매매예요. 내 기록에는 안 섞여요.${canLec() && catNotes(catSel()).length ? ` <a href="#/notes/${encodeURIComponent(catSel())}">글·배운 것 보기</a>` : ''}</p>` : ''}
     <div class="chips filters" id="tfil"></div>
     <div id="tlist"></div></main>`;
   $('#tq').oninput = e => { S.tf.q = e.target.value; drawTradeList(); };
