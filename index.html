@@ -834,8 +834,8 @@ function jaiParse(note) {
   const vt = { rule: '', sum: '', tech: [], rows: [], etc: [] };
   bul(find(/^가상 매매/)).forEach(l => {
     let m;
-    if ((m = l.match(/^규칙:\s*(.+)$/))) vt.rule = m[1];
-    else if ((m = l.match(/^누적:\s*(.+)$/))) vt.sum = m[1];
+    if ((m = l.match(/^규칙(?:\((.+?)\))?:\s*(.+)$/))) vt.rule = (m[1] ? m[1] + ': ' : '') + m[2]; // '규칙(12/18 종가 신호부터): …'처럼 괄호가 붙은 줄도 읽음
+    else if ((m = l.match(/^누적(?:\((.+?)\))?:\s*(.+)$/))) vt.sum = (m[1] ? m[1] + ': ' : '') + m[2];
     else if ((m = l.match(/^기법별\s+(.+)$/))) vt.tech.push(m[1]);
     else if ((m = l.match(/^(.+?) \[(.+?)\] (\d+\/\d+) 미진입:\s*(.+)$/))) vt.rows.push({ name: m[1], tech: m[2], ent: m[3], st: '미진입', res: m[4] });
     else if ((m = l.match(/^(.+?) \[(.+?)\] (.+?) → (.+)$/))) { const r = m[4], p = r.match(/([+-]\d+(?:\.\d+)?)%/), k = r.match(/^(진행 중 \d+일째|\d+\/\d+ (?:익절|손절|기한 정리|정리))/); vt.rows.push({ name: m[1], tech: m[2], ent: m[3], st: k ? k[1] : '', ret: p ? +p[1] : null, res: r.replace(/^.*?%\s*/, '') }); }
