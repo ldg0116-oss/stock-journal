@@ -191,6 +191,7 @@ a.vt{display:block;text-decoration:none;color:inherit}
 
 .mtiles,.jpl,.fbk{display:grid;background:var(--well);border:1px solid var(--line);border-radius:12px;overflow:hidden;font-variant-numeric:tabular-nums}.mtiles div,.jpl div,.fbk div{padding:10px 4px;text-align:center;min-width:0;box-shadow:0 0 0 .5px var(--line)}.mtiles{grid-template-columns:repeat(3,1fr);margin:14px 0 0}.mtiles span{display:block;font-size:12.5px;color:var(--muted)}.mtiles b{display:block;font-size:16.5px;margin:2px 0 0;letter-spacing:-.01em}
 .onight{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 0}
+.sone{margin:2px 0 10px;font-size:16px;font-weight:600;line-height:1.5}.spx{font-size:13.5px;color:var(--sub);margin-left:4px}.spx em{font-style:normal}
 .oh{font-size:15px;font-weight:700;margin:20px 0 6px}
 .ot{width:100%;border-collapse:collapse;font-size:14.5px}.ot th{font-size:12.5px;color:var(--muted);font-weight:500;text-align:right;padding:4px 2px;border-bottom:1px solid var(--line)}.ot td{padding:7px 2px;text-align:right;white-space:nowrap}.ot tbody tr.f td{border-top:1px solid var(--line)}.ot tbody tr.f:first-child td{border-top:0}.ot th:first-child,.ot td.n{text-align:left;white-space:normal}.ot td.n b{display:block;font-size:14.5px;line-height:1.35}.ot td.n .badge{font-size:11.5px;padding:1px 6px;margin-top:3px}.ot td.k{color:var(--muted);font-size:13px}.ot td.p{font-weight:700}
 .ol{display:grid;grid-template-columns:auto 1fr;gap:7px 9px;align-items:start;margin:6px 0 0;font-size:14.5px;line-height:1.55}.ol i{white-space:nowrap;font-style:normal;font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px;margin-top:1px;border:1px solid var(--line)}.ol i.same{color:#84dcb4;border-color:rgba(74,194,142,.4)}.ol i.diff{color:#a9b9f2;border-color:rgba(211,176,106,.5)}.ol i.care{color:#f0ab77;border-color:rgba(233,150,84,.45)}.ol i.learn{color:#8fc1ff;border-color:rgba(74,140,255,.45)}.ol i.k{color:var(--muted)}.ol span{color:var(--soft)}.ol span p{margin:0 0 4px}.ol span p:first-child{color:var(--text);font-weight:600}
@@ -847,7 +848,7 @@ function jaiParse(note) {
     if (m) tech.rows.push([m[1], ...m.slice(2).map(x => { const q = x.match(/^([+-][\d.]+)%\(([\d,]+)건\)/); return q ? { r: +q[1], t: q[1] + '%', n: q[2] } : null; })]); else tech.etc.push(l);
   });
   const hd = secs[0] || { h: '', lines: [] }, hm = hd.h.match(/(?:JU AI|JAI)\s+(.+?)\s+볼 종목\s*[—-]\s*(.+)$/), cs = find(/대조/), js = find(/^주덕 타점 복기/);
-  return { ok: !!(ps && hm), next: hm ? hm[1] : '', basis: hm ? hm[2] : '', mk: bul({ lines: hd.lines.filter(l => /^\s*-/.test(l)) }), op: bul(find(/^(?:JU AI|JAI) 의견/)), picks, none, waits: find(/^대기/), lead: find(/갭하락/), brk: find(/^돌파 직전/), obs: find(/^관찰/), holds: find(/^보류/), flow, vt, tech, cmp: cs ? { h: cs.h, lines: bul(cs) } : null, wr: bul(find(/^승률 복기/)), cats: bul(find(/^강의 자리별/)), jd: bul(js) };
+  return { ok: !!(ps && hm), next: hm ? hm[1] : '', basis: hm ? hm[2] : '', mk: bul({ lines: hd.lines.filter(l => /^\s*-/.test(l)) }), op: bul(find(/^(?:JU AI|JAI) 의견/)), picks, none, waits: find(/^대기/), lead: find(/갭하락/), brk: find(/^돌파 직전/), obs: find(/^관찰/), holds: find(/^보류/), flow, vt, tech, cmp: cs ? { h: cs.h, lines: bul(cs) } : null, wr: bul(find(/^승률 복기/)), cats: bul(find(/^강의 자리별/)), sect: secs.filter(s => /^섹터 분석/.test(s.h)).map(s => ({ h: s.h, lines: bul(s) })), jd: bul(js) };
 }
 // 주덕 의견: 가장 최근 주덕 노트(운영자가 붙여 준 글을 Claude가 정리한 것). 노트 안의 Claude 점검·학습 메모는 뺌
 const jdLatest = () => catNotes(JD).filter(r => !r.kind && r.note).sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -925,6 +926,13 @@ function catsHTML(P) {
     const w = c[2].match(/([\d.]+)%\((.+)\)$/), m = c[4].match(/^(.+?) ([\d,.]+)\(([+-][\d.]+)%\) · 매수 (.+?) · 예상 승률 (.+?) · (.+)$/), st = m ? m[6] : '';
     return `<details class="lc"><summary><i class="lno">${esc(c[0].split('·')[0])}</i><div><b>${esc(c[1])}</b><small>${m ? `${esc(m[1])} · 매수 ${esc(m[4])} · 예상 ${esc(m[5])}` : esc(c[4])}</small>${st ? `<small><span class="badge ${/^후보/.test(st) ? 'ok' : /^뺌/.test(st) ? 'warn' : 'line'}">${esc(st)}</span></small>` : ''}</div></summary><div class="lb"><ul class="jw plain">${li([c[5].replace(/^규칙:\s*/, '규칙: '), w ? `과거 승률 ${w[1]}% (${w[2]})` : c[2], c[3] === '-' ? '' : c[3] + ' 종목이 이 자리에 옴', c[0].split('·').map(n => +n + '편').join('·') + '에 자세한 설명(강의 탭)'].filter(Boolean))}</ul></div></details>`; }).join('');
 }
+// 섹터 분석(12/21 운영자 요청: 어떤 회사인지, 나온 호재, 예상 호재). '이름표: 글' 줄은 위에 모으고, '회사: 이름 | 값(등락) | 하는 일 | 이름표: 글 | …' 줄은 누르면 펼쳐지는 회사 칸
+function sectHTML(P) {
+  const cls = { '나온 호재': 'same', '예상 호재': 'learn', 주의: 'care', 조심: 'care' }, kv = t => { const m = t.match(/^([^:]{1,8}):\s*(.+)$/); return m ? `<i class="${cls[m[1]] || 'k'}">${esc(m[1])}</i><span>${esc(m[2])}</span>` : `<i class="k">·</i><span>${esc(t)}</span>`; };
+  return P.sect.map(s => {
+    const m = s.h.match(/^섹터 분석:\s*(.+?)(?:\s*\((.+)\))?$/), co = s.lines.filter(l => /^회사:/.test(l)).map(l => l.replace(/^회사:\s*/, '').split(' | ').map(x => x.trim())), one = s.lines.find(l => /^한줄:/.test(l)), tx = s.lines.filter(l => !/^(회사|한줄):/.test(l));
+    return `<div class="oh"><em class="ic i-eye"></em> ${esc(m ? m[1] : s.h)} 섹터 분석 ${m && m[2] ? `<span class="badge">${esc(m[2])}</span>` : ''}</div>${one ? `<p class="sone">${esc(one.replace(/^한줄:\s*/, ''))}</p>` : ''}<div class="ol">${tx.map(kv).join('')}</div>${co.length ? `<p class="help" style="margin:14px 0 2px">회사 ${co.length}곳. 누르면 호재와 자리가 나와요.</p>${co.map(c => { const q = (c[1] || '').match(/^([\d,]+)\(([+-][\d.]+)%\)$/); return `<details class="lc"><summary><div><b>${esc(c[0])}</b>${q ? ` <span class="spx">${esc(q[1])} <em class="${ud(+q[2])}">${esc(q[2])}%</em></span>` : ''}<small>${esc(c[2] || '')}</small></div></summary><div class="lb"><div class="ol">${c.slice(3).map(kv).join('')}</div></div></details>`; }).join('')}` : ''}`; }).join('');
+}
 // 지수 시세판(분석 맨 위): 코스피·코스닥 값, 등락, 최근 40거래일 선, 20일선 위·아래. 서버 일봉(네이버 지수, 서버가 1시간 기억)을 쓰고, 못 받으면 JU AI 노트의 값으로
 const IX = { at: 0 }, IDX = [['KOSPI', '코스피'], ['KOSDAQ', '코스닥']];
 function idxHTML() {
@@ -966,6 +974,7 @@ function jaiHomeHTML() {
     ${opHTML(P)}
     ${P.picks.map(pick).join('') || (P.op.some(l => /^주력:/.test(l)) ? '' : `<p class="help">${esc(P.none.join(' ') || '오늘은 기준에 맞는 종목이 없어요.')}</p>`)}
     ${P.picks.length && P.none.length ? `<ul class="jw plain mk" style="margin-top:12px">${li(P.none)}</ul>` : ''}
+    ${sectHTML(P)}
     ${catsHTML(P)}
     ${sub(P.waits, '<em class="ic i-hour"></em> 대기 — 매수가까지 많이 남은 것')}${sub(P.obs, '<em class="ic i-eye"></em> 관찰 — 기법 자리지만 조건이 안 맞는 것')}${sub(P.lead, '<em class="ic i-down"></em> 갭하락 출발이면 볼 자리')}${sub(P.brk, '<em class="ic i-up"></em> 돌파 직전')}${sub(P.holds, '<em class="ic i-pause"></em> 보류 — 주덕이 매매한 종목 중 지금은 자리가 아닌 것')}
     <div class="brow"><a class="btn sm" href="#/notes/${JAI}">지난 JU AI 보기</a></div>
