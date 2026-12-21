@@ -527,7 +527,7 @@ const NEWS = '시황'; // 텔레그램 공개 채널 + 뉴스 검색으로 Claud
 const LEC = '강의'; // 주식강의 노트(2026-12-16 운영자 요청). 'jc_<아이디>_강의_<번호>' 기록 한 개가 한 편. 글은 시트에만 있고 이 파일에는 넣지 않음(유료 강의)
 const JD = '주덕', catName = c => (c === JAI ? 'JU AI' : c);
 const catSel = () => (String(S.who).startsWith('cat:') ? S.who.slice(4) : '');
-const othersCat = r => !!r.cat && !!S.user && r.owner !== S.user.id && !S.user.admin; // 관리자가 아니면 남의 공부 기록(매매·노트)은 아예 안 씀(옛 서버 대비)
+const othersCat = r => r.cat === LEC && !!S.user && r.owner !== S.user.id && !S.user.admin; // 관리자가 아니면 남의 강의 노트는 아예 안 씀(분석·공부 기록은 모두 봄, 운영자 요청 2026-12-21)
 const NOTEC = [JAI, NEWS, LEC]; // 노트만 있는 분류: 타점 탭의 보기 목록에는 안 나옴
 const tradeCats = () => union(cfg().cats, S.recs.filter(r => r.type === 'trade' && r.cat).map(r => r.cat)).filter(c => !NOTEC.includes(c));
 const visible = r => {
@@ -551,7 +551,7 @@ function header(title, o = {}) {
 function bindHeader() { const w = $('#whoSel'); if (w) w.onchange = () => { S.who = w.value; ls('sj_who', S.who); route(); }; }
 let navCount = 0;
 function goBack(fb) { if (navCount > 0) history.back(); else location.hash = fb; }
-const canLec = () => !!(S.user && S.user.admin); // 강의 탭(기록 보관함 포함)은 관리자만(운영자 요청 2026-12-21)
+const canLec = () => !!(S.user && S.user.admin); // 강의 탭은 관리자만(운영자 요청 2026-12-21). 기록 보관함은 강의만 빼고 모두 봄
 function setNav(p) { $('#nav').style.display = S.user ? '' : 'none'; const an = $('#nav a[data-p="ai"]'); if (an) an.hidden = !S.ai; /* AI 탭은 키가 있을 때만(유료) */ const ln = $('#nav a[data-p="lecture"]'); if (ln) ln.hidden = !canLec(); $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.p === p)); }
 function modal(html) { const w = $('#modal'); w.innerHTML = `<div class="sheet" role="dialog">${html}</div>`; w.classList.add('on'); w.onclick = e => { if (e.target === w) closeModal(); }; document.body.classList.add('noscroll'); return w.firstElementChild; }
 function closeModal() { const w = $('#modal'); w.classList.remove('on'); w.innerHTML = ''; document.body.classList.remove('noscroll'); }
@@ -593,8 +593,8 @@ function route() {
   if (S.edit && !keep) { flushSave(S.edit); S.edit = null; }
   if (S.page !== h) { S.page = h; window.scrollTo(0, 0); }
   if (catSel() && !tradeCats().includes(catSel())) S.who = 'all'; // 예전에 고른 노트 분류(JU AI·시황)는 이제 강의 탭의 기록 보관함에서 봄
-  if ((page === 'lecture' || page === 'notes') && !canLec()) { location.replace('#/home'); return; } // 관리자가 아니면 주소로 들어와도 첫 화면으로
-  setNav(page === 'trade' ? 'trades' : page === 'notes' ? 'lecture' : page);
+  if ((page === 'lecture' || (page === 'notes' && arg === LEC)) && !canLec()) { location.replace('#/home'); return; } // 관리자가 아니면 주소로 들어와도 첫 화면으로
+  setNav(page === 'trade' ? 'trades' : page === 'notes' ? (canLec() ? 'lecture' : 'home') : page);
   if (page === 'lecture') renderLecture();
   else if (page === 'notes') renderNotes(arg);
   else if (page === 'trade') renderTrade(arg);
@@ -694,7 +694,7 @@ function bindBoard() {
   };
 }
 
-// ── 기록 보관함(#/notes/<분류>): 날짜별 노트(글 요약·관점·예상·시황) + 타점에서 배운 것·기준 검증. 본인 + 관리자가 봄(남의 것은 보기 전용). 들어가는 곳은 강의 탭 아래와 분석 탭의 '지난 …' 버튼 ──
+// ── 기록 보관함(#/notes/<분류>): 날짜별 노트(글 요약·관점·예상·시황) + 타점에서 배운 것·기준 검증. 모두 봄(남의 것은 보기 전용, 강의만 관리자). 들어가는 곳은 강의 탭 아래와 분석 탭의 '지난 …' 버튼 ──
 // 기록: type 'journal' + cat. id 'jc_<아이디>_<분류>_<날짜>'(note), 학습 정리는 '..._learn'(kind 'learn')
 const cnId = (c, key) => 'jc_' + S.user.id + '_' + c + '_' + key;
 const catNotes = c => S.recs.filter(r => r.type === 'journal' && r.cat === c);
@@ -707,7 +707,7 @@ function renderNotes(c) {
   const one = n => { // 시황이 시황 노트로 따로 있는 날은 주덕 노트의 시황 칸을 여기서 또 보여 주지 않음
     const SS = secsOf(n.note).filter(x => !(c === JD && /^(시황|시장)/.test(x.h) && catNotes(NEWS).some(w => w.date === n.date))), first = SS.map(x => x.h.replace(/\s*\(.*$/, '')).filter(h => h && !/^JU AI \d/.test(h)).slice(0, 4).join(' · ');
     return `<details class="lc"><summary><div><b>${mdw(n.date)}${by(n)}</b><small>${esc(first)}</small></div></summary><div class="lb"><div class="rich">${richHTML(SS.map(x => (x.h ? '■ ' + x.h + '\n' : '') + x.lines.join('\n')).join('\n'))}</div>${mine(n) ? `<div class="brow"><button class="btn sm" data-cedit="${esc(n.date)}">고치기</button></div>` : ''}</div></details>`; };
-  app().innerHTML = header(esc(catName(c)) + ' 기록', { back: '#/lecture', noWho: true }) + `<main class="home">
+  app().innerHTML = header(esc(catName(c)) + ' 기록', { back: canLec() ? '#/lecture' : '#/home', noWho: true }) + `<main class="home">
     ${learns.map(r => `<section class="card lec"><div class="cardh"><h3><em class="ic i-book"></em> ${learnTitle(c)}${by(r)}</h3><span class="sp"></span><span class="muted small">${r.date ? md(r.date) + '까지' : ''}</span></div>${secsOf(r.note).map(x => (x.h ? `<details class="lc"><summary>${foldSum(x.h)}</summary><div class="lb rich">${richHTML(x.lines.join('\n'))}</div></details>` : `<div class="rich muted small">${richHTML(x.lines.join('\n'))}</div>`)).join('')}</section>`).join('')}
     <section class="card lec"><div class="cardh"><h3><em class="ic i-cal"></em> 날짜별 기록</h3><span class="sp"></span><span class="muted small">${notes.length}개</span></div>
       <div id="cview">${notes.map(one).join('') || '<p class="help" style="margin:0">아직 기록이 없어요.</p>'}${auto ? '' : '<div class="brow"><button class="btn sm primary" id="cnew">＋ 노트 쓰기</button></div>'}</div>
@@ -1182,7 +1182,7 @@ function renderHome() {
 function renderTrades() {
   app().innerHTML = header('타점 기록', { refresh: 1 }) + `<main>
     <div class="toolbar"><input id="tq" type="search" placeholder="종목·셋업·태그 검색" value="${esc(S.tf.q)}"><button class="btn primary" onclick="newTrade()">+ 새 매매</button></div>
-    ${catSel() ? `<p class="help catnote"><b>${esc(catSel())}</b>의 매매예요. 내 기록에는 안 섞여요.${canLec() && catNotes(catSel()).length ? ` <a href="#/notes/${encodeURIComponent(catSel())}">글·배운 것 보기</a>` : ''}</p>` : ''}
+    ${catSel() ? `<p class="help catnote"><b>${esc(catSel())}</b>의 매매예요. 내 기록에는 안 섞여요.${(canLec() || catSel() !== LEC) && catNotes(catSel()).length ? ` <a href="#/notes/${encodeURIComponent(catSel())}">글·배운 것 보기</a>` : ''}</p>` : ''}
     <div class="chips filters" id="tfil"></div>
     <div id="tlist"></div></main>`;
   $('#tq').oninput = e => { S.tf.q = e.target.value; drawTradeList(); };
