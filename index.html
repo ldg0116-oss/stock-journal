@@ -843,7 +843,7 @@ function jaiParse(note) {
     if (m) tech.rows.push([m[1], ...m.slice(2).map(x => { const q = x.match(/^([+-][\d.]+)%\(([\d,]+)건\)/); return q ? { r: +q[1], t: q[1] + '%', n: q[2] } : null; })]); else tech.etc.push(l);
   });
   const hd = secs[0] || { h: '', lines: [] }, hm = hd.h.match(/(?:JU AI|JAI)\s+(.+?)\s+볼 종목\s*[—-]\s*(.+)$/), cs = find(/대조/), js = find(/^주덕 타점 복기/);
-  return { ok: !!(ps && hm), next: hm ? hm[1] : '', basis: hm ? hm[2] : '', mk: bul({ lines: hd.lines.filter(l => /^\s*-/.test(l)) }), op: bul(find(/^(?:JU AI|JAI) 의견/)), picks, none, waits: find(/^대기/), lead: find(/갭하락/), brk: find(/^돌파 직전/), obs: find(/^관찰/), holds: find(/^보류/), flow, vt, tech, cmp: cs ? { h: cs.h, lines: bul(cs) } : null, jd: bul(js) };
+  return { ok: !!(ps && hm), next: hm ? hm[1] : '', basis: hm ? hm[2] : '', mk: bul({ lines: hd.lines.filter(l => /^\s*-/.test(l)) }), op: bul(find(/^(?:JU AI|JAI) 의견/)), picks, none, waits: find(/^대기/), lead: find(/갭하락/), brk: find(/^돌파 직전/), obs: find(/^관찰/), holds: find(/^보류/), flow, vt, tech, cmp: cs ? { h: cs.h, lines: bul(cs) } : null, wr: bul(find(/^승률 복기/)), jd: bul(js) };
 }
 // 주덕 의견: 가장 최근 주덕 노트(운영자가 붙여 준 글을 Claude가 정리한 것). 노트 안의 Claude 점검·학습 메모는 뺌
 const jdLatest = () => catNotes(JD).filter(r => !r.kind && r.note).sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -980,6 +980,17 @@ function cmpHomeHTML() { // 복기: 전 거래일에 준 타점이 어떻게 됐
   const sum = etc.find(l => /^요약:/.test(l)), rest = etc.filter(l => l !== sum);
   return `<section class="card jai"><div class="cardh"><h3><em class="ic i-loop"></em> ${C ? esc(C.h.replace(/\s*\(.*$/, '').replace(/\s*대조$/, '')) : '지난 타점 복기'}</h3><span class="sp"></span><span class="muted small">JU AI가 준 타점</span></div>
     ${C ? `${sum ? `<p class="vsum">${esc(sum.replace(/^요약:\s*/, ''))}</p>` : ''}${rows.map(r => `<div class="vt"><div class="vt1"><b>${esc(r.name)}</b><span class="badge line">${esc(r.tech)}</span><span class="sp"></span>${r.ret != null ? `<b class="${ud(r.ret)}">${p1(r.ret)}</b>` : '<span class="muted small">안 삼</span>'}</div><div class="small" style="color:var(--sub)">${esc(r.txt.replace(/\.?\s*(틀린|맞은) 이유: .+$/, ''))}</div>${whyHTML(r.txt)}</div>`).join('')}${rest.length ? `<ul class="jw plain">${li(rest)}</ul>` : ''}` : '<p class="help" style="margin:0">오늘 준 타점의 결과가 다음 장 마감 뒤에 여기에 올라와요.</p>'}</section>`;
+}
+function winHomeHTML() { // 복기: 예상 승률과 실제 승률('이름: 예상 a% / 실제 b%(n건)' 줄은 표, 나머지는 목록)
+  const j = jaiLatest(); if (!j) return '';
+  const W = jaiParse(j.note).wr, rows = [], etc = [], t0 = [];
+  W.forEach(l => { const m = l.match(/^(.+?): 예상 (\S+) \/ 실제 (\S+?)\((\d[\d,]*)건\)$/); if (m) rows.push(m.slice(1)); else if (/^오늘 끝난 주력:/.test(l)) t0.push(...l.replace(/^[^:]+:\s*/, '').split(' · ')); else etc.push(l); });
+  if (!rows.length) return '';
+  const c = (e, a) => (a === '-' || e === '-' ? '' : ud(parseFloat(a) - parseFloat(e)));
+  return `<section class="card"><div class="cardh"><h3><em class="ic i-scale"></em> 승률 복기</h3><span class="sp"></span><span class="muted small">${md(j.date)}까지</span></div>
+    ${t0.map(x => { const m = x.match(/^(.+?) 예상 (.+?) → (이김|짐) ([+-][\d.]+)%$/); return m ? `<div class="vt"><div class="vt1"><b>${esc(m[1])}</b><span class="badge line">예상 ${esc(m[2])}</span><span class="sp"></span><b class="${ud(+m[4])}">${esc(m[3])} ${esc(m[4])}%</b></div></div>` : ''; }).join('')}
+    <div class="ttw"><table class="tt"><thead><tr><th>구분</th><th>예상</th><th>실제</th><th>끝난 것</th></tr></thead><tbody>${rows.map(r => `<tr><th>${esc(r[0])}</th><td>${esc(r[1])}</td><td class="${c(r[1], r[2])}">${esc(r[2])}</td><td>${esc(r[3])}건</td></tr>`).join('')}</tbody></table></div>
+    ${etc.length ? `<ul class="jw plain">${li(etc)}</ul>` : ''}</section>`;
 }
 function vtHomeHTML() {
   const j = jaiLatest(); if (!j) return '';
@@ -1140,7 +1151,7 @@ function renderHome() {
   app().innerHTML = header('분석', { refresh: 1, noWho: true }) + `<main class="home">
     ${idxHTML()}
     <div class="htab" role="tablist" style="grid-template-columns:repeat(3,1fr)">${[['news', '시황'], ['plan', '예상'], ['review', '복기']].map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-ht="${k}">${l}<small>${esc(sub[k])}</small></button>`).join('')}</div>
-    ${tab === 'news' ? newsHTML() + flowHomeHTML() : tab === 'plan' ? jdHomeHTML() + jaiHomeHTML() : jdReviewHTML() + cmpHomeHTML() + vtHomeHTML() + techHomeHTML()}</main>`;
+    ${tab === 'news' ? newsHTML() + flowHomeHTML() : tab === 'plan' ? jdHomeHTML() + jaiHomeHTML() : jdReviewHTML() + cmpHomeHTML() + winHomeHTML() + vtHomeHTML() + techHomeHTML()}</main>`;
   $$('[data-ht]').forEach(b => { b.onclick = () => { ls('sj_htab', b.dataset.ht); killCharts(); renderHome(); window.scrollTo(0, 0); }; });
   $$('[data-jch]').forEach(b => { b.onclick = () => jaiChart(b); });
   loadIdx();
