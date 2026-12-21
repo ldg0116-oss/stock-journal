@@ -175,7 +175,7 @@ details.board:not([open])>summary::after{transform:rotate(-90deg)}
 details.board[open]>summary{margin-bottom:10px}
 
 .lc{display:block;border-top:1px solid var(--line);text-decoration:none;color:inherit}.cardh+.lc{border-top:0}.lc>summary,.lc.go{display:flex;align-items:center;gap:11px;padding:13px 0;cursor:pointer;list-style:none}.lc>summary::-webkit-details-marker{display:none}.lc>summary>div,.lc.go>div{flex:1;min-width:0}.lc b{font-size:15.5px;line-height:1.4}.lc small{display:block;font-size:13.5px;color:var(--muted);line-height:1.5;margin-top:2px}.lc>summary::after{content:'▾';color:var(--muted);transition:transform .15s}.lc:not([open])>summary::after{transform:rotate(-90deg)}.lc.go::after{content:'›';color:var(--muted);font-size:18px}
-.lno{flex:none;width:30px;height:30px;border-radius:9px;background:var(--card2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;font-weight:700;color:var(--sub)}.lb{padding:0 0 16px}.lb .rich b{font-size:inherit}.pic{display:block;width:100%;max-width:460px;margin:0 auto 12px;background:var(--well);border:1px solid var(--line);border-radius:12px}.lec .ohead{margin-bottom:14px}.ltop{border-top-color:rgba(211,176,106,.7)}
+.lno{flex:none;width:30px;height:30px;border-radius:9px;background:var(--card2);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:13px;font-weight:700;color:var(--sub)}.lno.vd{font-size:11px;letter-spacing:-.4px}.lb{padding:0 0 16px}.lb .rich b{font-size:inherit}.pic{display:block;width:100%;max-width:460px;margin:0 auto 12px;background:var(--well);border:1px solid var(--line);border-radius:12px}.lec .ohead{margin-bottom:14px}.ltop{border-top-color:rgba(211,176,106,.7)}
 a.vt{display:block;text-decoration:none;color:inherit}
 .card.jai{border-top-color:rgba(169,185,242,.6)}.card.jai>.cardh .ic,.card.jai>h3 .ic{background:var(--acc2)}
 .cardh .sp,.jp1 .sp,.en1 .sp{flex:1}
@@ -733,6 +733,7 @@ function bindCatBoard(c) {
 }
 // ── 강의 노트: 기본 원칙·매매법을 한 편씩. {kind:'lec', no, group, title, lead(한 줄 요약), note, pic(그림 좌표)} ──
 const LGRP = ['기본 원칙', '사는 자리', '파는 법', '실전 타점 강의', '실제 사례', '영상에서 나온 기법'], LNM = { '영상에서 나온 기법': '강의 영상' }, LICO = { '실전 타점 강의': '<em class="ic i-flame"></em>', '기본 원칙': '<em class="ic i-compass"></em>', '사는 자리': '<em class="ic i-target"></em>', '파는 법': '<em class="ic i-coin"></em>', '실제 사례': '<em class="ic i-search"></em>', '영상에서 나온 기법': '<em class="ic i-play"></em>' };
+const YT = '박종훈의 지식한방'; // 유튜브 새 영상 정리(12/21 운영자 요청). 강의 탭의 따로 된 칸, 최근 것부터. no·date = 올라온 날, url = 영상 주소
 const lecNotes = () => catNotes(LEC).filter(r => r.kind === 'lec' && r.title).sort((a, b) => String(a.no).localeCompare(String(b.no)));
 // 그림: 시트에 있는 짧은 좌표 목록을 그려 줌. 만드는 곳은 private/lecture/draw.js(형식 설명도 거기)
 function picSVG(p) {
@@ -754,9 +755,10 @@ const lecLinks = r => { const T = (r.ref || []).map(id => S.recs.find(t => t.id 
 const lecBody = r => `${r.pic ? picSVG(r.pic) : ''}<div class="rich">${richHTML(r.note)}</div>${lecLinks(r)}${r.owner === S.user.id ? `<div class="brow"><button class="btn sm" data-ledit="${esc(r.id)}">고치기</button></div>` : ''}`;
 function lecList(q) {
   const L = lecNotes(), T = L[0] && L[0].no === '01' ? L[0] : null, k = q.trim().toLowerCase(), hit = r => !k || [r.title, r.lead, r.note, r.group].some(x => String(x || '').toLowerCase().includes(k)), A = L.filter(r => (k || r !== T) && hit(r));
-  const item = r => `<details class="lc" ${k && A.length <= 3 ? 'open' : ''}><summary><i class="lno">${esc(r.no)}</i><div><b>${esc(r.title)}</b><small>${esc(r.lead || '')}</small></div></summary><div class="lb">${lecBody(r)}</div></details>`;
-  const G = [...LGRP, ...new Set(A.map(r => r.group).filter(g => !LGRP.includes(g)))];
-  return (!k && T ? `<section class="card lec ltop"><div class="cardh"><h3><em class="ic i-pin"></em> ${esc(T.title)}</h3></div>${T.lead ? `<div class="ohead">${esc(T.lead)}</div>` : ''}${lecBody(T)}</section>` : '') +
+  const item = r => `<details class="lc" ${k && A.length <= 3 ? 'open' : ''}><summary><i class="lno${r.group === YT ? ' vd' : ''}">${esc(r.group === YT ? md(r.date) : r.no)}</i><div><b>${esc(r.title)}</b><small>${esc(r.lead || '')}</small></div></summary><div class="lb">${lecBody(r)}</div></details>`;
+  const G = [...LGRP, ...new Set(A.map(r => r.group).filter(g => !LGRP.includes(g) && g !== YT))], Y = A.filter(r => r.group === YT).sort((a, b) => b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id)));
+  const yt = Y.length ? `<section class="card lec"><div class="cardh"><h3><em class="ic i-play"></em> ${YT}</h3><span class="sp"></span><span class="muted small">${Y.length}편</span></div>${k ? '' : '<p class="help" style="margin:0 0 4px">새 영상이 올라오면 정리해서 넣어요. 영상 속 의견이고, 매매 기준은 아래 강의를 따라요.</p>'}${(k ? Y : Y.slice(0, 3)).map(item).join('')}${!k && Y.length > 3 ? `<details class="jsub"><summary>지난 영상 <span class="badge">${Y.length - 3}</span></summary>${Y.slice(3).map(item).join('')}</details>` : ''}</section>` : '';
+  return (!k && T ? `<section class="card lec ltop"><div class="cardh"><h3><em class="ic i-pin"></em> ${esc(T.title)}</h3></div>${T.lead ? `<div class="ohead">${esc(T.lead)}</div>` : ''}${lecBody(T)}</section>` : '') + yt +
     G.map(g => { const a = A.filter(r => r.group === g); return a.length ? `<section class="card lec"><div class="cardh"><h3>${LICO[g] || '<em class="ic i-book"></em>'} ${esc(LNM[g] || g)}</h3><span class="sp"></span><span class="muted small">${a.length}편</span></div>${a.map(item).join('')}</section>` : ''; }).join('') +
     (k && !A.length ? '<div class="empty">찾는 내용이 없어요.</div>' : '');
 }
@@ -843,7 +845,7 @@ function jaiParse(note) {
     if (m) tech.rows.push([m[1], ...m.slice(2).map(x => { const q = x.match(/^([+-][\d.]+)%\(([\d,]+)건\)/); return q ? { r: +q[1], t: q[1] + '%', n: q[2] } : null; })]); else tech.etc.push(l);
   });
   const hd = secs[0] || { h: '', lines: [] }, hm = hd.h.match(/(?:JU AI|JAI)\s+(.+?)\s+볼 종목\s*[—-]\s*(.+)$/), cs = find(/대조/), js = find(/^주덕 타점 복기/);
-  return { ok: !!(ps && hm), next: hm ? hm[1] : '', basis: hm ? hm[2] : '', mk: bul({ lines: hd.lines.filter(l => /^\s*-/.test(l)) }), op: bul(find(/^(?:JU AI|JAI) 의견/)), picks, none, waits: find(/^대기/), lead: find(/갭하락/), brk: find(/^돌파 직전/), obs: find(/^관찰/), holds: find(/^보류/), flow, vt, tech, cmp: cs ? { h: cs.h, lines: bul(cs) } : null, wr: bul(find(/^승률 복기/)), jd: bul(js) };
+  return { ok: !!(ps && hm), next: hm ? hm[1] : '', basis: hm ? hm[2] : '', mk: bul({ lines: hd.lines.filter(l => /^\s*-/.test(l)) }), op: bul(find(/^(?:JU AI|JAI) 의견/)), picks, none, waits: find(/^대기/), lead: find(/갭하락/), brk: find(/^돌파 직전/), obs: find(/^관찰/), holds: find(/^보류/), flow, vt, tech, cmp: cs ? { h: cs.h, lines: bul(cs) } : null, wr: bul(find(/^승률 복기/)), cats: bul(find(/^강의 자리별/)), jd: bul(js) };
 }
 // 주덕 의견: 가장 최근 주덕 노트(운영자가 붙여 준 글을 Claude가 정리한 것). 노트 안의 Claude 점검·학습 메모는 뺌
 const jdLatest = () => catNotes(JD).filter(r => !r.kind && r.note).sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -914,6 +916,13 @@ function opHTML(P) {
     ${etc.length ? `<ul class="jw plain">${li(etc)}</ul>` : ''}
     ${P.picks.length ? '<div class="oh"><em class="ic i-target"></em> JU AI 후보</div>' : ''}${G.먼저.length ? `<div class="ol" style="margin-bottom:10px">${tag('먼저', 'same')}</div>` : ''}`;
 }
+// 강의 자리별(12/21 운영자 요청: 카테고리별로): '05 | 이름 | 과거 승률 56.6%(…) | 오늘 4개 | 종목 … · 상태 | 규칙: …' 한 줄이 한 자리. 누르면 계산 규칙
+function catsHTML(P) {
+  const L = P.cats.map(l => l.split(' | ')).filter(c => c.length >= 6); if (!L.length) return '';
+  return `<div class="oh"><em class="ic i-book"></em> 강의 자리별로 본 결과 <span class="badge">${L.length}가지</span></div><p class="help" style="margin:0 0 4px">전 종목을 강의 자리마다 대 보고, 자리마다 조건이 가장 나은 종목 하나를 적었어요. 누르면 계산 규칙이 나와요.</p>` + L.map(c => {
+    const w = c[2].match(/([\d.]+)%\((.+)\)$/), m = c[4].match(/^(.+?) ([\d,.]+)\(([+-][\d.]+)%\) · 매수 (.+?) · 예상 승률 (.+?) · (.+)$/), st = m ? m[6] : '';
+    return `<details class="lc"><summary><i class="lno">${esc(c[0].split('·')[0])}</i><div><b>${esc(c[1])}</b><small>${m ? `${esc(m[1])} · 매수 ${esc(m[4])} · 예상 ${esc(m[5])}` : esc(c[4])}</small>${st ? `<small><span class="badge ${/^후보/.test(st) ? 'ok' : /^뺌/.test(st) ? 'warn' : 'line'}">${esc(st)}</span></small>` : ''}</div></summary><div class="lb"><ul class="jw plain">${li([c[5].replace(/^규칙:\s*/, '규칙: '), w ? `과거 승률 ${w[1]}% (${w[2]})` : c[2], c[3] === '-' ? '' : c[3] + ' 종목이 이 자리에 옴', c[0].split('·').map(n => +n + '편').join('·') + '에 자세한 설명(강의 탭)'].filter(Boolean))}</ul></div></details>`; }).join('');
+}
 // 지수 시세판(분석 맨 위): 코스피·코스닥 값, 등락, 최근 40거래일 선, 20일선 위·아래. 서버 일봉(네이버 지수, 서버가 1시간 기억)을 쓰고, 못 받으면 JU AI 노트의 값으로
 const IX = { at: 0 }, IDX = [['KOSPI', '코스피'], ['KOSDAQ', '코스닥']];
 function idxHTML() {
@@ -955,6 +964,7 @@ function jaiHomeHTML() {
     ${opHTML(P)}
     ${P.picks.map(pick).join('') || (P.op.some(l => /^주력:/.test(l)) ? '' : `<p class="help">${esc(P.none.join(' ') || '오늘은 기준에 맞는 종목이 없어요.')}</p>`)}
     ${P.picks.length && P.none.length ? `<ul class="jw plain mk" style="margin-top:12px">${li(P.none)}</ul>` : ''}
+    ${catsHTML(P)}
     ${sub(P.waits, '<em class="ic i-hour"></em> 대기 — 매수가까지 많이 남은 것')}${sub(P.obs, '<em class="ic i-eye"></em> 관찰 — 기법 자리지만 조건이 안 맞는 것')}${sub(P.lead, '<em class="ic i-down"></em> 갭하락 출발이면 볼 자리')}${sub(P.brk, '<em class="ic i-up"></em> 돌파 직전')}${sub(P.holds, '<em class="ic i-pause"></em> 보류 — 주덕이 매매한 종목 중 지금은 자리가 아닌 것')}
     <div class="brow"><a class="btn sm" href="#/notes/${JAI}">지난 JU AI 보기</a></div>
     <p class="muted small" style="margin:8px 0 0">주덕 강의 기준에 맞는 자리와 값을 계산한 기록이고 투자 자문이 아니에요. 사고파는 결정은 직접 하세요.</p></section>`;
