@@ -767,7 +767,7 @@ function lecList(q) {
     (k && !A.length ? '<div class="empty">찾는 내용이 없어요.</div>' : '');
 }
 function renderLecture() {
-  const L = lecNotes(), boxes = [[JD, '<em class="ic i-note"></em>', '날짜별 글·관점, 타점에서 배운 것'], [JAI, '<em class="ic i-spark"></em>', '지난 예상·복기, 기준과 검증'], [NEWS, '<em class="ic i-news"></em>', '지난 시황'], ...[...new Set(S.recs.filter(r => r.type === 'journal' && r.cat && ![JD, JAI, NEWS, LEC].includes(r.cat)).map(r => r.cat))].map(c => [c, '<em class="ic i-book"></em>', '공부 노트'])].map(([c, i, t]) => ({ c, i, t, n: dayNotes(c) })).filter(x => x.n.length || catNotes(x.c).some(r => r.kind === 'learn'));
+  const L = lecNotes(), boxes = [[JD, '<em class="ic i-note"></em>', '날짜별 글·관점, 타점에서 배운 것'], [JAI, '<em class="ic i-spark"></em>', '지난 매매계획·복기, 기준과 검증'], [NEWS, '<em class="ic i-news"></em>', '지난 시황'], ...[...new Set(S.recs.filter(r => r.type === 'journal' && r.cat && ![JD, JAI, NEWS, LEC].includes(r.cat)).map(r => r.cat))].map(c => [c, '<em class="ic i-book"></em>', '공부 노트'])].map(([c, i, t]) => ({ c, i, t, n: dayNotes(c) })).filter(x => x.n.length || catNotes(x.c).some(r => r.kind === 'learn'));
   app().innerHTML = header('주식강의 노트', { refresh: 1, noWho: true }) + `<main class="home">
     ${L.length ? '<div class="toolbar" style="margin-bottom:14px"><input id="lq" type="search" placeholder="강의에서 찾기 (예: 10일선, 손절)"><button class="btn primary" id="ladd">＋ 추가</button></div><div id="llist"></div>' : '<section class="card"><p class="help" style="margin:0 0 10px">강의에서 배운 원칙과 매매법을 한 편씩 모아 두는 곳이에요.</p><button class="btn primary" id="ladd">＋ 첫 노트 쓰기</button></section>'}
     ${boxes.length ? `<section class="card lec"><div class="cardh"><h3><em class="ic i-archive"></em> 기록 보관함</h3></div>${boxes.map(x => `<a class="lc go" href="#/notes/${encodeURIComponent(x.c)}"><i class="lno">${x.i}</i><div><b>${esc(catName(x.c))}</b><small>${x.t}${x.n[0] ? ' · ' + md(x.n[0].date) + '까지' : ''}</small></div></a>`).join('')}</section>` : ''}</main>`;
@@ -1168,13 +1168,13 @@ async function jaiChart(btn) {
     (CH.extra = CH.extra || []).push(r.ch); el.dataset.done = '1';
   } catch (e) { el.innerHTML = `<span class="muted small">${esc(e.message || '차트를 못 불러왔어요')}</span>`; }
 }
-// 시황 = 텔레그램·뉴스 정리 + 지수 자리 + 수급(시황은 여기 한곳에만), 예상 = 주덕 의견 → JU AI 의견(종목·타점만), 복기 = 주덕 타점 → JU AI가 준 타점 결과·틀린 이유·가상 매매·기법별 성적. 두 사람의 매매는 넣지 않음(운영자 요청 2026-12-16)
+// 시황 = 텔레그램·뉴스 정리 + 지수 자리 + 수급(시황은 여기 한곳에만), 매매계획(2026-12-23 운영자 요청으로 '예상'에서 이름만 바꿈. 코드에서는 plan) = 주덕 의견 → JU AI 의견(종목·타점만), 복기 = 주덕 타점 → JU AI가 준 타점 결과·틀린 이유·가상 매매·기법별 성적. 두 사람의 매매는 넣지 않음(운영자 요청 2026-12-16)
 function renderHome() {
   const tab = ['review', 'plan'].includes(ls('sj_htab')) ? ls('sj_htab') : 'news', j = jaiLatest(), P = j ? jaiParse(j.note) : null, nw = newsLatest();
   const sub = { news: nw ? md(nw.date) + (nw.at ? ' ' + nw.at : '') : '준비 중', plan: P && P.ok ? P.next : '다음 거래일', review: j ? md(j.date) + '까지' : '지난 타점' };
   app().innerHTML = header('분석', { refresh: 1, noWho: true }) + `<main class="home">
     ${idxHTML()}
-    <div class="htab" role="tablist" style="grid-template-columns:repeat(3,1fr)">${[['news', '시황'], ['plan', '예상'], ['review', '복기']].map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-ht="${k}">${l}<small>${esc(sub[k])}</small></button>`).join('')}</div>
+    <div class="htab" role="tablist" style="grid-template-columns:repeat(3,1fr)">${[['news', '시황'], ['plan', '매매계획'], ['review', '복기']].map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-ht="${k}">${l}<small>${esc(sub[k])}</small></button>`).join('')}</div>
     ${tab === 'news' ? newsHTML() + flowHomeHTML() : tab === 'plan' ? jdHomeHTML() + jaiHomeHTML() : jdReviewHTML() + cmpHomeHTML() + winHomeHTML() + vtHomeHTML() + techHomeHTML()}</main>`;
   $$('[data-ht]').forEach(b => { b.onclick = () => { ls('sj_htab', b.dataset.ht); killCharts(); renderHome(); window.scrollTo(0, 0); }; });
   $$('[data-jch]').forEach(b => { b.onclick = () => jaiChart(b); });
