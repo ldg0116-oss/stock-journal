@@ -735,7 +735,8 @@ function bindCatBoard(c) {
   };
 }
 // ── 강의 노트: 기본 원칙·매매법을 한 편씩. {kind:'lec', no, group, title, lead(한 줄 요약), note, pic(그림 좌표)} ──
-const LGRP = ['기본 원칙', '사는 자리', '파는 법', '실전 타점 강의', '실제 사례', '영상에서 나온 기법'], LNM = { '영상에서 나온 기법': '강의 영상' }, LICO = { '실전 타점 강의': '<em class="ic i-flame"></em>', '기본 원칙': '<em class="ic i-compass"></em>', '사는 자리': '<em class="ic i-target"></em>', '파는 법': '<em class="ic i-coin"></em>', '실제 사례': '<em class="ic i-search"></em>', '영상에서 나온 기법': '<em class="ic i-play"></em>' };
+const JADD = 'JU AI 추가 패턴'; // 12/22 운영자: 주덕 기본 개념과 JU AI가 학습해서 더한 패턴은 따로. 강의에 없던 조건은 이 묶음에만
+const LGRP = ['기본 원칙', '사는 자리', '파는 법', '실전 타점 강의', '실제 사례', '영상에서 나온 기법', JADD], LNM = { '영상에서 나온 기법': '강의 영상', [JADD]: 'JU AI가 추가한 패턴' }, LHELP = { [JADD]: '강의에 없던 조건을 JU AI가 과거 시험으로 더한 것이에요. 주덕 기본(위 강의)과 섞지 않고 여기에만 모아요.' }, LICO = { [JADD]: '<em class="ic i-spark"></em>', '실전 타점 강의': '<em class="ic i-flame"></em>', '기본 원칙': '<em class="ic i-compass"></em>', '사는 자리': '<em class="ic i-target"></em>', '파는 법': '<em class="ic i-coin"></em>', '실제 사례': '<em class="ic i-search"></em>', '영상에서 나온 기법': '<em class="ic i-play"></em>' };
 const YT = '박종훈의 지식한방'; // 유튜브 새 영상 정리(12/21 운영자 요청). 강의 탭의 따로 된 칸, 최근 것부터. no·date = 올라온 날, url = 영상 주소
 const lecNotes = () => catNotes(LEC).filter(r => r.kind === 'lec' && r.title).sort((a, b) => String(a.no).localeCompare(String(b.no)));
 // 그림: 시트에 있는 짧은 좌표 목록을 그려 줌. 만드는 곳은 private/lecture/draw.js(형식 설명도 거기)
@@ -762,7 +763,7 @@ function lecList(q) {
   const G = [...LGRP, ...new Set(A.map(r => r.group).filter(g => !LGRP.includes(g) && g !== YT))], Y = A.filter(r => r.group === YT).sort((a, b) => b.date.localeCompare(a.date) || String(b.id).localeCompare(String(a.id)));
   const yt = Y.length ? `<section class="card lec"><div class="cardh"><h3><em class="ic i-play"></em> ${YT}</h3><span class="sp"></span><span class="muted small">${Y.length}편</span></div>${k ? '' : '<p class="help" style="margin:0 0 4px">새 영상이 올라오면 정리해서 넣어요. 영상 속 의견이고, 매매 기준은 아래 강의를 따라요.</p>'}${(k ? Y : Y.slice(0, 3)).map(item).join('')}${!k && Y.length > 3 ? `<details class="jsub"><summary>지난 영상 <span class="badge">${Y.length - 3}</span></summary>${Y.slice(3).map(item).join('')}</details>` : ''}</section>` : '';
   return (!k && T ? `<section class="card lec ltop"><div class="cardh"><h3><em class="ic i-pin"></em> ${esc(T.title)}</h3></div>${T.lead ? `<div class="ohead">${esc(T.lead)}</div>` : ''}${lecBody(T)}</section>` : '') + yt +
-    G.map(g => { const a = A.filter(r => r.group === g); return a.length ? `<section class="card lec"><div class="cardh"><h3>${LICO[g] || '<em class="ic i-book"></em>'} ${esc(LNM[g] || g)}</h3><span class="sp"></span><span class="muted small">${a.length}편</span></div>${a.map(item).join('')}</section>` : ''; }).join('') +
+    G.map(g => { const a = A.filter(r => r.group === g); return a.length ? `<section class="card lec"><div class="cardh"><h3>${LICO[g] || '<em class="ic i-book"></em>'} ${esc(LNM[g] || g)}</h3><span class="sp"></span><span class="muted small">${a.length}편</span></div>${LHELP[g] && !k ? `<p class="help" style="margin:0 0 4px">${LHELP[g]}</p>` : ''}${a.map(item).join('')}</section>` : ''; }).join('') +
     (k && !A.length ? '<div class="empty">찾는 내용이 없어요.</div>' : '');
 }
 function renderLecture() {
@@ -848,7 +849,7 @@ function jaiParse(note) {
     if (m) tech.rows.push([m[1], ...m.slice(2).map(x => { const q = x.match(/^([+-][\d.]+)%\(([\d,]+)건\)/); return q ? { r: +q[1], t: q[1] + '%', n: q[2] } : null; })]); else tech.etc.push(l);
   });
   const hd = secs[0] || { h: '', lines: [] }, hm = hd.h.match(/(?:JU AI|JAI)\s+(.+?)\s+볼 종목\s*[—-]\s*(.+)$/), cs = find(/대조/), js = find(/^주덕 타점 복기/);
-  return { ok: !!(ps && hm), next: hm ? hm[1] : '', basis: hm ? hm[2] : '', mk: bul({ lines: hd.lines.filter(l => /^\s*-/.test(l)) }), op: bul(find(/^(?:JU AI|JAI) 의견/)), picks, none, waits: find(/^대기/), lead: find(/갭하락/), brk: find(/^돌파 직전/), obs: find(/^관찰/), holds: find(/^보류/), flow, vt, tech, cmp: cs ? { h: cs.h, lines: bul(cs) } : null, wr: bul(find(/^승률 복기/)), cats: bul(find(/^강의 자리별/)), sect: secs.filter(s => /^섹터 분석/.test(s.h)).map(s => ({ h: s.h, lines: bul(s) })), jd: bul(js) };
+  return { ok: !!(ps && hm), next: hm ? hm[1] : '', basis: hm ? hm[2] : '', mk: bul({ lines: hd.lines.filter(l => /^\s*-/.test(l)) }), op: bul(find(/^(?:JU AI|JAI) 의견/)), picks, none, waits: find(/^대기/), lead: find(/갭하락/), brk: find(/^돌파 직전/), obs: find(/^관찰/), holds: find(/^보류/), flow, vt, tech, cmp: cs ? { h: cs.h, lines: bul(cs) } : null, wr: bul(find(/^승률 복기/)), cats: bul(find(/^강의 자리별/)), adds: bul(find(/^JU AI 추가 패턴/)), sect: secs.filter(s => /^섹터 분석/.test(s.h)).map(s => ({ h: s.h, lines: bul(s) })), jd: bul(js) };
 }
 // 주덕 의견: 가장 최근 주덕 노트(운영자가 붙여 준 글을 Claude가 정리한 것). 노트 안의 Claude 점검·학습 메모는 뺌
 const jdLatest = () => catNotes(JD).filter(r => !r.kind && r.note).sort((a, b) => b.date.localeCompare(a.date))[0];
@@ -921,14 +922,16 @@ function opHTML(P) {
 }
 // 강의 자리별(12/21 운영자 요청: 카테고리별로): '05 | 이름 | 과거 승률 56.6%(…) | 오늘 4개 | 종목 … · 상태 | 규칙: …' 한 줄이 한 자리. 누르면 계산 규칙
 function catsHTML(P) {
-  const L = P.cats.map(l => l.split(' | ')).filter(c => c.length >= 6); if (!L.length) return '';
-  return `<div class="oh"><em class="ic i-book"></em> 강의 자리별로 본 결과 <span class="badge">${L.length}가지</span></div><p class="help" style="margin:0 0 4px">전 종목을 강의 자리마다 대 보고, 자리마다 조건이 가장 나은 종목 하나를 적었어요. 누르면 계산 규칙이 나와요.</p>` + L.map(c => {
+  const row = add => c => {
     const w = c[2].match(/([\d.]+)%\((.+)\)$/), m = c[4].match(/^(.+?) ([\d,.]+)\(([+-][\d.]+)%\) · 매수 (.+?) · 예상 승률 (.+?) · (.+)$/), st = m ? m[6] : '';
-    return `<details class="lc"><summary><i class="lno">${esc(c[0].split('·')[0])}</i><div><b>${esc(c[1])}</b><small>${m ? `${esc(m[1])} · 매수 ${esc(m[4])} · 예상 ${esc(m[5])}` : esc(c[4])}</small>${st ? `<small><span class="badge ${/^후보/.test(st) ? 'ok' : /^뺌/.test(st) ? 'warn' : 'line'}">${esc(st)}</span></small>` : ''}</div></summary><div class="lb"><ul class="jw plain">${li([c[5].replace(/^규칙:\s*/, '규칙: '), w ? `과거 승률 ${w[1]}% (${w[2]})` : c[2], c[3] === '-' ? '' : c[3] + ' 종목이 이 자리에 옴', c[0].split('·').map(n => +n + '편').join('·') + '에 자세한 설명(강의 탭)'].filter(Boolean))}</ul></div></details>`; }).join('');
+    return `<details class="lc"><summary><i class="lno">${add ? '<em class="ic i-spark"></em>' : esc(c[0].split('·')[0])}</i><div><b>${esc(c[1])}</b><small>${m ? `${esc(m[1])} · 매수 ${esc(m[4])} · 예상 ${esc(m[5])}` : esc(c[4])}</small>${st ? `<small><span class="badge ${/^후보/.test(st) ? 'ok' : /^뺌/.test(st) ? 'warn' : 'line'}">${esc(st)}</span></small>` : ''}</div></summary><div class="lb"><ul class="jw plain">${li([c[6] ? c[6].replace(/^출발:\s*/, '주덕 기본: ') : '', c[5].replace(/^규칙:\s*/, add ? 'JU AI 추가: ' : '규칙: '), w ? `과거 승률 ${w[1]}% (${w[2]})` : c[2], c[3] === '-' ? '' : c[3] + ' 종목이 이 자리에 옴', c[0].split('·').map(n => +n + '편').join('·') + '에 자세한 설명(강의 탭)'].filter(Boolean))}</ul></div></details>`; };
+  const blk = (A, add, ico, ttl, help) => { const L = (A || []).map(l => l.split(' | ')).filter(c => c.length >= 6); return L.length ? `<div class="oh"><em class="ic ${ico}"></em> ${ttl} <span class="badge">${L.length}가지</span></div><p class="help" style="margin:0 0 4px">${help}</p>` + L.map(row(add)).join('') : ''; };
+  return blk(P.cats, 0, 'i-book', '주덕 기본: 강의 자리별로 본 결과', '전 종목을 강의 자리마다 대 보고, 자리마다 조건이 가장 나은 종목 하나를 적었어요. 누르면 계산 규칙이 나와요.') +
+    blk(P.adds, 1, 'i-spark', 'JU AI가 추가한 패턴', '강의에 없던 조건을 JU AI가 과거 시험으로 더한 자리예요. 주덕 기본과 따로 봐요. 누르면 어디서 출발했고 무엇을 더했는지 나와요.');
 }
 // 섹터 분석(12/21 운영자 요청: 어떤 회사인지, 나온 호재, 예상 호재). '이름표: 글' 줄은 위에 모으고, '회사: 이름 | 값(등락) | 하는 일 | 이름표: 글 | …' 줄은 누르면 펼쳐지는 회사 칸
 function sectHTML(P) {
-  const cls = { '나온 호재': 'same', '예상 호재': 'learn', '맞는 이유': 'same', '가상 계획': 'learn', 주의: 'care', 조심: 'care' }, kv = t => { const m = t.match(/^([^:]{1,8}):\s*(.+)$/); return m ? `<i class="${cls[m[1]] || 'k'}">${esc(m[1])}</i><span>${esc(m[2])}</span>` : `<i class="k">·</i><span>${esc(t)}</span>`; };
+  const cls = { '주덕 기본': 'same', 'JU AI 추가': 'learn', '나온 호재': 'same', '예상 호재': 'learn', '맞는 이유': 'same', '가상 계획': 'learn', 주의: 'care', 조심: 'care' }, kv = t => { const m = t.match(/^([^:]{1,8}):\s*(.+)$/); return m ? `<i class="${cls[m[1]] || 'k'}">${esc(m[1])}</i><span>${esc(m[2])}</span>` : `<i class="k">·</i><span>${esc(t)}</span>`; };
   return P.sect.map(s => {
     const m = s.h.match(/^섹터 분석:\s*(.+?)(?:\s*\((.+)\))?$/), co = s.lines.filter(l => /^회사:/.test(l)).map(l => l.replace(/^회사:\s*/, '').split(' | ').map(x => x.trim())), one = s.lines.find(l => /^한줄:/.test(l)), tx = s.lines.filter(l => !/^(회사|한줄):/.test(l));
     return `<div class="oh"><em class="ic i-eye"></em> ${esc(m ? m[1] + (/관점$/.test(m[1]) ? '으로 본 종목' : ' 섹터 분석') : s.h)} ${m && m[2] ? `<span class="badge">${esc(m[2])}</span>` : ''}</div>${one ? `<p class="sone">${esc(one.replace(/^한줄:\s*/, ''))}</p>` : ''}<div class="ol">${tx.map(kv).join('')}</div>${co.length ? `<p class="help" style="margin:14px 0 2px">${m && /관점$/.test(m[1]) ? `종목 ${co.length}개. 누르면 이유와 과거 성적, 자리가 나와요.` : `회사 ${co.length}곳. 누르면 호재와 자리가 나와요.`}</p>${co.map(c => { const q = (c[1] || '').match(/^([\d,]+)\(([+-][\d.]+)%\)$/); return `<details class="lc"><summary><div><b>${esc(c[0])}</b>${q ? ` <span class="spx">${esc(q[1])} <em class="${ud(+q[2])}">${esc(q[2])}%</em></span>` : ''}<small>${esc(c[2] || '')}</small></div></summary><div class="lb"><div class="ol">${c.slice(3).map(kv).join('')}</div></div></details>`; }).join('')}` : ''}`; }).join('');
