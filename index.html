@@ -898,8 +898,8 @@ function jdHomeHTML() {
 // '타점: 종목 | 종가(등락) | 매수 값(%) · 1차 매도 … · 2차 매도 … · 손절 … | 일봉: … | 주봉: …' = 후보는 아니지만 자리를 잡아 본 종목 / '먼저: …' = 후보 가운데 걸리는 점이 적은 것
 // '한줄: …' / '밤사이: 나스닥 -0.87% · …' / '값: 종목 | 5일선 579,000(-5.1%) · 10일선 … | 표시' / '같음: …' '다름: …'(주덕 관점과) / '조심: …' / '배움: …'
 function opHTML(P) {
-  const G = { 한줄: [], 밤사이: [], 값: [], 같음: [], 다름: [], 주력: [], 타점: [], 조심: [], 배움: [], 먼저: [], 판정: [] }, etc = [];
-  P.op.forEach(l => { const m = l.match(/^(한줄|밤사이|값|같음|다름|주력|타점|조심|배움|먼저|판정):\s*(.+)$/); if (m) G[m[1]].push(m[2]); else etc.push(l); });
+  const G = { 한줄: [], 밤사이: [], 값: [], 같음: [], 다름: [], 주력: [], 타점: [], 조심: [], 배움: [], 먼저: [], 판정: [], 잠정: [] }, etc = [];
+  P.op.forEach(l => { const m = l.match(/^(한줄|밤사이|값|같음|다름|주력|타점|조심|배움|먼저|판정|잠정):\s*(.+)$/); if (m) G[m[1]].push(m[2]); else etc.push(l); });
   const old = etc.length === P.op.length, cond = P.mk.filter(l => !/^시장:/.test(l)), mk = cond.length ? `<details class="jwd"><summary>시장 조건 보기</summary><ul class="jw plain">${li(cond)}</ul></details>` : '';
   if (old) return P.op.length ? `<div class="jop" style="margin-top:4px"><b><em class="ic i-chat"></em> 이렇게 봐요</b><ul class="jw plain">${li(P.op)}</ul></div>${mk}` : mk;
   const rows = G.값.filter(l => !P.picks.some(p => p.name === l.split(' | ')[0].trim())).map(l => { const c = l.split(' | ').map(x => x.trim()), st = (c[1] || '').split(' · ').map(x => x.match(/^(.+?)\s+([\d,]+)(?:\(([+-][\d.]+)%\))?$/)).filter(Boolean), n = Math.max(1, st.length);
@@ -918,6 +918,7 @@ function opHTML(P) {
     ${rows ? `<div class="oh"><em class="ic i-map"></em> 주덕 관점 종목, JU AI가 계산한 자리</div>${G.값.some(l => l.split(' | ').length > 3) ? '<p class="help" style="margin:0 0 4px">이름 아래 = JU AI가 확인한 매매법 · 값 아래 = 근거</p>' : ''}<table class="ot"><thead><tr><th>종목</th><th>자리</th><th>값</th><th>종가에서</th></tr></thead><tbody>${rows}</tbody></table>` : ''}
     ${jd ? `<div class="oh"><em class="ic i-scale"></em> 주덕 관점과 비교</div><div class="ol">${jd}</div>` : ''}
     ${G.주력.length ? `<div class="oh"><em class="ic i-target"></em> JU AI 주력 <span class="badge">섹터마다 1개</span></div>${mainsHTML()}` : ''}
+    ${G.잠정.length ? `<div class="oh"><em class="ic i-target"></em> 15시 30분 잠정 후보 <span class="badge">수급 확정 전</span></div><p class="help" style="margin:0 0 6px">정규장 종가로 뽑은 자리예요. 저녁 8시 20분에 수급과 애프터장 값으로 확정해요. 손절은 새 기준(-2.5%, 첫 눌림 -3%)이고 매도 의견은 JU AI 가상 매매가 따라가는 방법이에요.</p>${G.잠정.map(l => spot(l)).join('')}` : ''}
     ${G.타점.length ? `<div class="oh"><em class="ic i-target"></em> 자리를 잡아 본 종목 <span class="badge">관찰</span></div>${G.타점.map(l => spot(l)).join('')}` : ''}
     ${ca ? `<div class="oh"><em class="ic i-warn"></em> 조심할 것·배운 것</div><div class="ol">${ca}</div>` : ''}
     ${night}
