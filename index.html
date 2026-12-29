@@ -1126,7 +1126,7 @@ async function drawEntryAna(t) {
   el.innerHTML = `<h3><em class="ic i-target"></em> 타점 분석 <small class="muted">(자동 · 첫 매수 ${md(fb.date)} ${px(fb.price, curOf(t))})</small></h3><div class="eas" style="margin:0 0 8px">${eaTags(a)}</div>${a.rows.map(([k, v]) => `<div class="srow"><span class="muted">${esc(k)}</span><span>${esc(v)}</span></div>`).join('')}<p class="muted small" style="margin:8px 0 0">주덕 학습 기준으로 본 자리예요. 돌파선 = 거래량이 1.5배 넘게 붙으며 넘긴 이전 20일 고가, 이평선은 전일까지의 값${S.server >= 4 ? ', 수급 금액은 순매수 수량×종가 어림' : ''}.</p>`;
   el.hidden = false;
 }
-// ── 피드백: 동근·식장가 매매를 JU AI가 강의 기준으로 복기(2026-12-16 운영자 요청: 분석 탭 말고 따로). 글은 장 마감 작업이 'jc_<운영자>_JAI_fb' 기록에 넣음 ──
+// ── 피드백: 동근·정석 매매를 JU AI가 강의 기준으로 복기(2026-12-16 운영자 요청: 분석 탭 말고 따로). 글은 장 마감 작업이 'jc_<운영자>_JAI_fb' 기록에 넣음 ──
 // fb.who[이름] = {n, win, avg, hold, sum, plan:[글], tech:[[기법, 평균, 건수]], t:[[매매id, 종목, 날짜, 시각, 매수가, 기법, 수익률, 끝남, 글]]}
 const fbRec = () => catNotes(JAI).filter(r => r.kind === 'fb' && r.fb && r.fb.who).sort((a, b) => (b.updated || 0) - (a.updated || 0))[0];
 function fbOf(id) { const r = fbRec(); if (r) for (const w in r.fb.who) { const x = (r.fb.who[w].t || []).find(a => a[0] === id); if (x && x[8]) return x[8]; } return ''; }
