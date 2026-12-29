@@ -898,8 +898,8 @@ function jdHomeHTML() {
 // '타점: 종목 | 종가(등락) | 매수 값(%) · 1차 매도 … · 2차 매도 … · 손절 … | 일봉: … | 주봉: …' = 후보는 아니지만 자리를 잡아 본 종목 / '먼저: …' = 후보 가운데 걸리는 점이 적은 것
 // '한줄: …' / '밤사이: 나스닥 -0.87% · …' / '값: 종목 | 5일선 579,000(-5.1%) · 10일선 … | 표시' / '같음: …' '다름: …'(주덕 관점과) / '조심: …' / '배움: …'
 function opHTML(P) {
-  const G = { 한줄: [], 밤사이: [], 값: [], 같음: [], 다름: [], 주력: [], 타점: [], 조심: [], 배움: [], 먼저: [] }, etc = [];
-  P.op.forEach(l => { const m = l.match(/^(한줄|밤사이|값|같음|다름|주력|타점|조심|배움|먼저):\s*(.+)$/); if (m) G[m[1]].push(m[2]); else etc.push(l); });
+  const G = { 한줄: [], 밤사이: [], 값: [], 같음: [], 다름: [], 주력: [], 타점: [], 조심: [], 배움: [], 먼저: [], 판정: [] }, etc = [];
+  P.op.forEach(l => { const m = l.match(/^(한줄|밤사이|값|같음|다름|주력|타점|조심|배움|먼저|판정):\s*(.+)$/); if (m) G[m[1]].push(m[2]); else etc.push(l); });
   const old = etc.length === P.op.length, cond = P.mk.filter(l => !/^시장:/.test(l)), mk = cond.length ? `<details class="jwd"><summary>시장 조건 보기</summary><ul class="jw plain">${li(cond)}</ul></details>` : '';
   if (old) return P.op.length ? `<div class="jop" style="margin-top:4px"><b><em class="ic i-chat"></em> 이렇게 봐요</b><ul class="jw plain">${li(P.op)}</ul></div>${mk}` : mk;
   const rows = G.값.filter(l => !P.picks.some(p => p.name === l.split(' | ')[0].trim())).map(l => { const c = l.split(' | ').map(x => x.trim()), st = (c[1] || '').split(' · ').map(x => x.match(/^(.+?)\s+([\d,]+)(?:\(([+-][\d.]+)%\))?$/)).filter(Boolean), n = Math.max(1, st.length);
@@ -911,12 +911,16 @@ function opHTML(P) {
   const tierOf = l => (l.match(/\| 승률:\s*([ABC])등급/) || [])[1], TN = { A: '승률 높음 · A등급 (과거 66% 이상)', B: '승률 보통 · B등급 (60~66%)', C: '승률 낮음 · C등급 (60% 아래·자료 부족)' };
   const mainsHTML = () => G.주력.some(tierOf) ? `<p class="help" style="margin:2px 0 6px">예상 승률 = 같은 조건의 과거 승률(+3% 전부 매도·-5% 손절 기준, 본전 약 65%). 비중은 JU AI 가상 매매 안의 값이고 투자 권유가 아니에요.</p>` + ['A', 'B', 'C'].map(k => { const a = G.주력.filter(l => (tierOf(l) || 'C') === k); return a.length ? `<div class="jg">${TN[k]}</div>${a.map(l => spot(l, 1)).join('')}` : ''; }).join('') : G.주력.map(l => spot(l, 1)).join('');
   const tag = (k, cls) => G[k].map(t => `<i class="${cls}">${k}</i><span>${esc(t)}</span>`).join(''), jd = tag('같음', 'same') + tag('다름', 'diff'), ca = tag('조심', 'care') + tag('배움', 'learn');
+  // 20시 판정(12/29 지침 v2): '판정: 종목 | 계속·정리 쪽·더 사도 되는 쪽·중립 | 근거', '판정: 기준|대조|그 밖 | 글'. 가상 매매로 들고 있는 종목을 하룻밤 넘길지. 길어서 접어 둠
+  const jv = G.판정.map(l => l.split(' | ').map(x => x.trim())), vN = { '정리 쪽': ['정리', 'care'], '계속': ['계속', 'same'], '더 사도 되는 쪽': ['더 사기', 'learn'], '중립': ['중립', 'k'] }, vc = {}; jv.forEach(c => { if (c.length >= 3 && vN[c[1]]) vc[vN[c[1]][0]] = (vc[vN[c[1]][0]] || 0) + 1; });
+  const night = jv.length ? `<details class="jwd" style="margin-top:16px"><summary><em class="ic i-scale"></em> 20시 판정 <span class="badge">${Object.keys(vc).map(k => k + ' ' + vc[k]).join(' · ') || '가상 매매'}</span></summary><div class="ol" style="margin-top:8px">${jv.map(c => c.length >= 3 && vN[c[1]] ? `<i class="${vN[c[1]][1]}">${vN[c[1]][0]}</i><span><b>${esc(c[0])}</b> ${esc(c.slice(2).join(' | '))}</span>` : `<i class="k">${esc(c[0])}</i><span>${esc(c.slice(1).join(' | '))}</span>`).join('')}</div></details>` : '';
   return `${G.한줄.map(t => `<div class="ohead">${esc(t)}</div>`).join('')}${mk}
     ${rows ? `<div class="oh"><em class="ic i-map"></em> 주덕 관점 종목, JU AI가 계산한 자리</div>${G.값.some(l => l.split(' | ').length > 3) ? '<p class="help" style="margin:0 0 4px">이름 아래 = JU AI가 확인한 매매법 · 값 아래 = 근거</p>' : ''}<table class="ot"><thead><tr><th>종목</th><th>자리</th><th>값</th><th>종가에서</th></tr></thead><tbody>${rows}</tbody></table>` : ''}
     ${jd ? `<div class="oh"><em class="ic i-scale"></em> 주덕 관점과 비교</div><div class="ol">${jd}</div>` : ''}
     ${G.주력.length ? `<div class="oh"><em class="ic i-target"></em> JU AI 주력 <span class="badge">섹터마다 1개</span></div>${mainsHTML()}` : ''}
     ${G.타점.length ? `<div class="oh"><em class="ic i-target"></em> 자리를 잡아 본 종목 <span class="badge">관찰</span></div>${G.타점.map(l => spot(l)).join('')}` : ''}
     ${ca ? `<div class="oh"><em class="ic i-warn"></em> 조심할 것·배운 것</div><div class="ol">${ca}</div>` : ''}
+    ${night}
     ${etc.length ? `<ul class="jw plain">${li(etc)}</ul>` : ''}
     ${P.picks.length ? '<div class="oh"><em class="ic i-target"></em> JU AI 후보</div>' : ''}${G.먼저.length ? `<div class="ol" style="margin-bottom:10px">${tag('먼저', 'same')}</div>` : ''}`;
 }
