@@ -918,7 +918,7 @@ function opHTML(P) {
     ${rows ? `<div class="oh"><em class="ic i-map"></em> 주덕 관점 종목, JU AI가 계산한 자리</div>${G.값.some(l => l.split(' | ').length > 3) ? '<p class="help" style="margin:0 0 4px">이름 아래 = JU AI가 확인한 매매법 · 값 아래 = 근거</p>' : ''}<table class="ot"><thead><tr><th>종목</th><th>자리</th><th>값</th><th>종가에서</th></tr></thead><tbody>${rows}</tbody></table>` : ''}
     ${jd ? `<div class="oh"><em class="ic i-scale"></em> 주덕 관점과 비교</div><div class="ol">${jd}</div>` : ''}
     ${G.주력.length ? `<div class="oh"><em class="ic i-target"></em> JU AI 주력 <span class="badge">${N4 ? '자유 선정' : '섹터마다 1개'}</span></div>${mainsHTML()}` : ''}
-    ${G.잠정.length ? `<div class="oh"><em class="ic i-target"></em> 15시 30분 잠정 후보 <span class="badge">수급 확정 전</span></div><p class="help" style="margin:0 0 6px">정규장 종가로 뽑은 자리예요. 저녁 8시 20분에 수급과 애프터장 값으로 확정해요. 손절은 새 기준(-2.5%, 첫 눌림 -3%)이고 매도 의견은 JU AI 가상 매매가 따라가는 방법이에요.</p>${G.잠정.map(l => spot(l)).join('')}` : ''}
+    ${G.잠정.length ? `<div class="oh"><em class="ic i-target"></em> 15시 30분 잠정 후보 <span class="badge">${G.잠정.length}개 · 수급 확정 전</span></div><p class="help" style="margin:0 0 6px">정규장 종가로 뽑은 자리예요. 저녁 8시 20분에 수급과 애프터장 값으로 확정해요. 손절은 새 기준(-2.5%, 첫 눌림 -3%)이고 매도 의견은 JU AI 가상 매매가 따라가는 방법이에요. 등급이 높고 매수 값이 종가에 가까운 순서예요.</p>${G.잠정.slice(0, 5).map(l => spot(l)).join('')}${G.잠정.length > 5 ? `<details class="jwd" style="margin-top:12px"><summary>나머지 ${G.잠정.length - 5}개 보기</summary>${G.잠정.slice(5).map(l => spot(l)).join('')}</details>` : ''}` : ''}
     ${G.타점.length ? `<div class="oh"><em class="ic i-target"></em> 자리를 잡아 본 종목 <span class="badge">관찰</span></div>${G.타점.map(l => spot(l)).join('')}` : ''}
     ${ca ? `<div class="oh"><em class="ic i-warn"></em> 조심할 것·배운 것</div><div class="ol">${ca}</div>` : ''}
     ${night}
