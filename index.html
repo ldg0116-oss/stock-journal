@@ -243,7 +243,7 @@ a.vt{display:block;text-decoration:none;color:inherit}
 .why{margin:7px 0 0;font-size:14px;line-height:1.55;color:var(--sub)}.why div{margin-top:4px}.why b{font-size:11.5px;font-weight:600;border-radius:6px;padding:1px 7px;margin-right:5px;color:#f0ab77;border:1px solid rgba(233,150,84,.45)}
 .why.ok b{color:#84dcb4;border-color:rgba(74,194,142,.35)}
 .jdsec{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}.cardh+.jdsec{border-top:0;padding-top:0;margin-top:4px}.jdsec>b{display:block;font-size:15.5px;margin-bottom:4px}
-.card.jd{border-top-color:rgba(211,176,106,.7)}
+.card.jd,.card.bigf{border-top-color:rgba(211,176,106,.7)}
 .fbt{margin:7px 0 0;font-size:14.5px;line-height:1.6;color:var(--soft)}
 .fbsum p{margin:8px 0 0;font-size:14px;line-height:1.6}
 .fbk{grid-template-columns:repeat(4,1fr)}.fbk span{display:block;font-size:12px;color:var(--muted)}.fbk b{display:block;font-size:16.5px;margin-top:2px}
@@ -301,11 +301,6 @@ main.chat{padding-bottom:96px}
 .ex{display:block;width:100%;text-align:left;background:var(--well);border:1px solid var(--line);color:var(--soft);border-radius:11px;padding:9px 11px;font:inherit;font-size:13.5px;margin-top:6px;cursor:pointer}
 @media (min-width:640px){.stats{grid-template-columns:repeat(4,1fr)}.kpis{grid-template-columns:repeat(6,1fr)}.chart{height:400px}}
 /* 지수 시세판 */
-.qb{display:grid;grid-template-columns:1fr 1fr;background:linear-gradient(180deg,#141b28,#111722);border:1px solid var(--line);border-radius:var(--r);overflow:hidden;margin-bottom:10px;font-variant-numeric:tabular-nums}
-.qb>div{position:relative;padding:13px 14px 46px;min-width:0}.qb>div+div{border-left:1px solid var(--line)}
-.q1,.q2{display:flex;align-items:baseline;justify-content:space-between;gap:6px}.q1 span{font-size:13.5px;font-weight:600;color:var(--sub)}.qb small{font-size:12px;color:var(--muted);white-space:nowrap}
-.qb b{display:block;font-size:23px;line-height:1.25;letter-spacing:-.03em;margin-top:2px}.q2 span{font-size:14px;font-weight:700;white-space:nowrap}
-.qb svg{position:absolute;left:0;right:0;bottom:0;width:100%;height:38px;display:block}.qb svg path{vector-effect:non-scaling-stroke}.qb svg.up{color:var(--up)}.qb svg.down{color:var(--down)}.qb .l{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round}.qb .a{fill:currentColor;opacity:.13}
 /* 선 아이콘: 이모지 대신. <em class="ic i-이름"></em> */
 .ic{display:inline-block;width:18px;height:18px;margin-right:3px;vertical-align:-3.5px;background:var(--acc);-webkit-mask:var(--i) center/contain no-repeat;mask:var(--i) center/contain no-repeat}.lno .ic,.crow .ic{margin:0;vertical-align:0}.oh .ic,.jsub>summary .ic{width:16px;height:16px;vertical-align:-2.5px}.jsub>summary .ic{margin-right:0}
 .cc{font-style:normal;font-size:11px;font-weight:800;letter-spacing:.03em;color:var(--acc);border:1px solid rgba(211,176,106,.55);border-radius:5px;padding:1px 4px;margin-right:3px;vertical-align:1.5px}
@@ -700,7 +695,7 @@ const cnId = (c, key) => 'jc_' + S.user.id + '_' + c + '_' + key;
 const catNotes = c => S.recs.filter(r => r.type === 'journal' && r.cat === c);
 const dayNotes = c => catNotes(c).filter(r => !['learn', 'fb', 'lec'].includes(r.kind) && r.note).sort((a, b) => b.date.localeCompare(a.date) || (b.owner === S.user.id) - (a.owner === S.user.id));
 const foldSum = h => { const m = h.match(/^(.+)\s*\(([^()]+)\)\s*$/); return `<div><b>${esc(m ? m[1] : h)}</b>${m ? `<small>${esc(m[2])}</small>` : ''}</div>`; };
-const learnTitle = c => (c === JAI ? '기준과 검증 기록' : '타점에서 배운 것');
+const learnTitle = c => (c === JAI ? '기준과 검증 기록' : c === NEWS ? '큰 흐름 · 단기 흐름' : '타점에서 배운 것');
 function renderNotes(c) {
   const mine = r => r.owner === S.user.id, learns = catNotes(c).filter(r => r.kind === 'learn' && r.note).sort((a, b) => mine(b) - mine(a)), notes = dayNotes(c), auto = [JAI, NEWS].includes(c);
   const by = r => (mine(r) ? '' : ` <span class="badge">${esc(userName(r.owner))}</span>`);
@@ -858,7 +853,7 @@ function jdSecHTML(x) {
   const L = x.lines.map(l => l.replace(/^\s*[-·•]\s*/, '').trim()), cp = t => t.split(' · ').map(y => { const m = y.match(/^(.+?)\s*([+-][\d.]+%)(.*)$/); return `<span class="badge">${m ? `${esc(m[1])} <b class="${m[2][0] === '+' ? 'up' : 'down'}">${m[2]}</b>${esc(m[3])}` : esc(y)}</span>`; }).join('');
   if (/^(타점|따로 오른)/.test(x.h)) { const etc = []; return L.map(l => { const m = l.match(/^(.+?)\s+([+-][\d.]+)%:\s*(.+)$/); if (!m) { etc.push('- ' + l); return ''; } return `<div class="vt"><div class="vt1"><b>${esc(m[1])}</b><span class="sp"></span><b class="${ud(+m[2])}">${esc(m[2])}%</b></div><div class="small" style="color:var(--sub)">${esc(m[3])}</div></div>`; }).join('') + (etc.length ? `<div class="rich">${richHTML(etc.join('\n'))}</div>` : ''); }
   if (/^강한 테마/.test(x.h) && L.some(l => /^\[[^\]]+\] 종목: /.test(l))) { let g = ''; return L.map(l => { const m = l.match(/^\[([^\]]{1,14})\] (종목|이유): (.+)$/); if (!m) return `<div class="rich">${richHTML('- ' + l)}</div>`; const hd = m[1] === g ? '' : `<div class="rich"><h5>${esc(m[1])}</h5></div>`; g = m[1]; return hd + (m[2] === '종목' ? `<div class="onight" style="margin-top:4px">${cp(m[3])}</div>` : `<div class="small" style="color:var(--sub);margin:8px 0 4px">${esc(m[3])}</div>`); }).join(''); }
-  if (!/^(시황|시장|한눈에|미국|국내|주요 이슈|이번 주 일정|출처)/.test(x.h)) return `<div class="rich">${richHTML(x.lines.join('\n'))}</div>`;
+  if (!/^(시황|시장|한눈에|미국|국내|주요 이슈|이번 주 일정|출처|큰 흐름|단기 흐름)/.test(x.h)) return `<div class="rich">${richHTML(x.lines.join('\n'))}</div>`;
   let a = '', b = '', pd = ''; const etc = [];
   L.forEach(l => { const m = l.match(/^([^:]{1,12}): (.+)$/);
     if (!m) etc.push('- ' + l); else if (m[1] === '한줄') a += `<div class="ohead">${esc(m[2])}</div>`;
@@ -877,13 +872,16 @@ function secsOf(note) {
   return secs;
 }
 // 시황 칸: ■ 제목마다 카드 하나. 줄 모양은 jdSecHTML과 같음('확인:'=뉴스로 확인, '미확인:'=채널 글에만 있음)
-const newsLatest = () => catNotes(NEWS).filter(r => r.note).sort((a, b) => b.date.localeCompare(a.date))[0];
+const newsLatest = () => catNotes(NEWS).filter(r => r.note && r.kind !== 'learn').sort((a, b) => b.date.localeCompare(a.date))[0];
+const newsBig = () => catNotes(NEWS).find(r => r.kind === 'learn' && r.note); // 큰 흐름·단기 흐름(운영자 요청 2026-12-30): 'jc_<운영자>_시황_learn' 한 행(날짜 칸은 비움). 날마다 바뀌지 않고 시황 칸 맨 위에 늘 보임
 function newsHTML() {
   const n = newsLatest(), IC = { 한눈에: '<em class="ic i-globe"></em>', 미국: '<em class="cc">US</em>', 국내: '<em class="cc">KR</em>', '강한 테마': '<em class="ic i-flame"></em>', '주요 이슈': '<em class="ic i-pin"></em>', '이번 주 일정': '<em class="ic i-cal"></em>', '다가오는 일정': '<em class="ic i-cal"></em>', '따로 오른 종목': '<em class="ic i-up"></em>' };
-  if (!n) return '<section class="card"><h3><em class="ic i-news"></em> 시황</h3><p class="help" style="margin:0">아침마다 텔레그램 채널과 뉴스를 모아 정리해서 여기에 올려요.</p></section>';
+  const g = newsBig(), GS = g ? secsOf(g.note) : [], bsrc = GS.find(x => /^출처/.test(x.h)), BI = { '큰 흐름': 'i-compass', '단기 흐름': 'i-flow' };
+  const big = GS.filter(x => x !== bsrc && x.h).map(x => { const m = x.h.match(/^(.+?)\s*(?:\((.+)\))?$/), k = m ? m[1] : x.h; return `<section class="card bigf"><div class="cardh"><h3><em class="ic ${BI[k] || 'i-compass'}"></em> ${esc(k)}</h3><span class="sp"></span><span class="muted small">${esc((m && m[2]) || '')}</span></div>${jdSecHTML(x)}</section>`; }).join('') + (GS.length && n ? '<div class="oh" style="margin:6px 2px 10px"><em class="ic i-news"></em> 오늘 시황</div>' : '');
+  if (!n) return big + '<section class="card"><h3><em class="ic i-news"></em> 시황</h3><p class="help" style="margin:0">아침마다 텔레그램 채널과 뉴스를 모아 정리해서 여기에 올려요.</p></section>';
   const S1 = secsOf(n.note), src = S1.find(x => /^출처/.test(x.h)), when = n.at ? ` · ${esc(n.at)}` : '';
-  return S1.filter(x => x !== src).map((x, i) => { const m = x.h.match(/^(.+?)\s*(?:\((.+)\))?$/), k = m ? m[1] : x.h; return `<section class="card${i ? '' : ' news1'}"><div class="cardh"><h3>${IC[k] || '<em class="ic i-news"></em>'} ${esc(k)}</h3><span class="sp"></span><span class="muted small">${esc((m && m[2]) || '')}${i ? '' : when}</span></div>${jdSecHTML(x)}${k === '주요 이슈' ? '<p class="muted small" style="margin:12px 0 0">확인 = 뉴스로도 확인한 것 · 미확인 = 채널 글에만 있는 것</p>' : ''}</section>`; }).join('') +
-    `${src ? `<section class="card"><details class="jwd" style="margin:0"><summary>어디서 가져왔나요?</summary>${jdSecHTML(src)}</details></section>` : ''}<div class="brow" style="margin:0 0 14px"><a class="btn sm" href="#/notes/${encodeURIComponent(NEWS)}">지난 시황 보기</a></div>`;
+  return big + S1.filter(x => x !== src).map((x, i) => { const m = x.h.match(/^(.+?)\s*(?:\((.+)\))?$/), k = m ? m[1] : x.h; return `<section class="card${i ? '' : ' news1'}"><div class="cardh"><h3>${IC[k] || '<em class="ic i-news"></em>'} ${esc(k)}</h3><span class="sp"></span><span class="muted small">${esc((m && m[2]) || '')}${i ? '' : when}</span></div>${jdSecHTML(x)}${k === '주요 이슈' ? '<p class="muted small" style="margin:12px 0 0">확인 = 뉴스로도 확인한 것 · 미확인 = 채널 글에만 있는 것</p>' : ''}</section>`; }).join('') +
+    `${src || bsrc ? `<section class="card"><details class="jwd" style="margin:0"><summary>어디서 가져왔나요?</summary>${src ? jdSecHTML(src) : ''}${bsrc ? `<p class="muted small" style="margin:12px 0 0">큰 흐름 · 단기 흐름</p>${jdSecHTML(bsrc)}` : ''}</details></section>` : ''}<div class="brow" style="margin:0 0 14px"><a class="btn sm" href="#/notes/${encodeURIComponent(NEWS)}">지난 시황 보기</a></div>`;
 }
 function jdHomeHTML() {
   const n = jdLatest(), head = r => `<div class="cardh"><h3><em class="ic i-note"></em> 주덕 의견</h3><span class="sp"></span><span class="muted small">${r}</span></div>`;
@@ -900,7 +898,7 @@ function jdHomeHTML() {
 function opHTML(P) {
   const G = { 한줄: [], 밤사이: [], 값: [], 같음: [], 다름: [], 주력: [], 타점: [], 조심: [], 배움: [], 먼저: [], 판정: [], 잠정: [] }, etc = [];
   P.op.forEach(l => { const m = l.match(/^(한줄|밤사이|값|같음|다름|주력|타점|조심|배움|먼저|판정|잠정):\s*(.+)$/); if (m) G[m[1]].push(m[2]); else etc.push(l); });
-  const old = etc.length === P.op.length, cond = P.mk.filter(l => !/^시장:/.test(l)), mk = cond.length ? `<details class="jwd"><summary>시장 조건 보기</summary><ul class="jw plain">${li(cond)}</ul></details>` : '';
+  const old = etc.length === P.op.length, cond = P.mk, mk = cond.length ? `<details class="jwd"><summary>시장 조건 보기</summary><ul class="jw plain">${li(cond)}</ul></details>` : '';
   if (old) return P.op.length ? `<div class="jop" style="margin-top:4px"><b><em class="ic i-chat"></em> 이렇게 봐요</b><ul class="jw plain">${li(P.op)}</ul></div>${mk}` : mk;
   const rows = G.값.filter(l => !P.picks.some(p => p.name === l.split(' | ')[0].trim())).map(l => { const c = l.split(' | ').map(x => x.trim()), st = (c[1] || '').split(' · ').map(x => x.match(/^(.+?)\s+([\d,]+)(?:\(([+-][\d.]+)%\))?$/)).filter(Boolean), n = Math.max(1, st.length);
     const bd = c[2] ? `<span class="badge ${/후보/.test(c[2]) ? 'ok' : /조심|약함/.test(c[2]) ? 'warn' : 'line'}">${esc(c[2])}</span>` : '';
@@ -941,23 +939,7 @@ function sectHTML(P) {
     const m = s.h.match(/^섹터 분석:\s*(.+?)(?:\s*\((.+)\))?$/), co = s.lines.filter(l => /^회사:/.test(l)).map(l => l.replace(/^회사:\s*/, '').split(' | ').map(x => x.trim())), one = s.lines.find(l => /^한줄:/.test(l)), tx = s.lines.filter(l => !/^(회사|한줄):/.test(l));
     return `<details class="jsub jsec"><summary><em class="ic i-eye"></em> ${esc(m ? m[1] + (/관점$/.test(m[1]) ? '으로 본 종목' : ' 섹터 분석') : s.h)} <span class="badge">${co.length ? (m && /관점$/.test(m[1]) ? '종목 ' : '회사 ') + co.length : esc((m && m[2]) || '')}</span></summary>${one ? `<p class="sone" style="margin-top:10px">${esc(one.replace(/^한줄:\s*/, ''))}</p>` : ''}<div class="ol">${tx.map(kv).join('')}</div>${co.length ? `<p class="help" style="margin:14px 0 2px">${m && /관점$/.test(m[1]) ? `종목 ${co.length}개. 누르면 이유와 과거 성적, 자리가 나와요.` : `회사 ${co.length}곳. 누르면 호재와 자리가 나와요.`}</p>${co.map(c => { const q = (c[1] || '').match(/^([\d,]+)\(([+-][\d.]+)%\)$/); return `<details class="lc"><summary><div><b>${esc(c[0])}</b>${q ? ` <span class="spx">${esc(q[1])} <em class="${ud(+q[2])}">${esc(q[2])}%</em></span>` : ''}<small>${esc(c[2] || '')}</small></div></summary><div class="lb"><div class="ol">${c.slice(3).map(kv).join('')}</div></div></details>`; }).join('')}` : ''}</details>`; }).join(''); // 섹터 칸은 길어서 접어 둠(12/23)
 }
-// 지수 시세판(분석 맨 위): 코스피·코스닥 값, 등락, 최근 40거래일 선, 20일선 위·아래. 서버 일봉(네이버 지수, 서버가 1시간 기억)을 쓰고, 못 받으면 JU AI 노트의 값으로
-const IX = { at: 0 }, IDX = [['KOSPI', '코스피'], ['KOSDAQ', '코스닥']];
-function idxHTML() {
-  const j = jaiLatest(), mk = j ? (jaiParse(j.note).mk.find(l => /^시장:/.test(l)) || '') : '';
-  const cell = ([k, n]) => {
-    const b = IX[k], f = mk.match(new RegExp(n + ' ([\\d,.]+)\\(([+-][\\d.]+)%, 20일선 (위|아래)\\)')); let c, g, up, d, sv = '';
-    if (b && b.length > 21) { const L = b.slice(-40).map(x => x[4]), lo = Math.min(...L), hi = Math.max(...L), p = L.map((v, i) => `${(i / (L.length - 1) * 160).toFixed(1)} ${(34 - (v - lo) / (hi - lo || 1) * 30).toFixed(1)}`).join('L'); c = L[L.length - 1]; g = (c / L[L.length - 2] - 1) * 100; up = c >= b.slice(-20).reduce((s, x) => s + x[4], 0) / 20; d = md(b[b.length - 1][0]); sv = `<svg class="${ud(g)}" viewBox="0 0 160 38" preserveAspectRatio="none" aria-hidden="true"><path class="a" d="M0 38L${p}L160 38z"/><path class="l" d="M${p}"/></svg>`; }
-    else if (f) { c = n0(f[1]); g = +f[2]; up = f[3] === '위'; d = md(j.date); } else return '';
-    return `<div><div class="q1"><span>${n}</span><small>${d}</small></div><b>${c.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b><div class="q2"><span class="${ud(g)}">${g > 0 ? '▲' : g < 0 ? '▼' : ''} ${Math.abs(g).toFixed(2)}%</span><small>20일선 ${up ? '위' : '아래'}</small></div>${sv}</div>`;
-  };
-  const h = IDX.map(cell).join(''); return h ? `<section class="qb" id="qb">${h}</section>` : '<section id="qb" hidden></section>';
-}
-async function loadIdx() {
-  if (Date.now() - IX.at < 6e5) return; IX.at = Date.now(); const T = today();
-  await Promise.all(IDX.map(async ([k]) => { try { const r = await api('daily', { sym: k, mkt: 'KOSPI', from: addDays(T, -75), to: T }); if (r && r.bars && r.bars.length) IX[k] = r.bars; } catch (e) { } }));
-  const q = $('#qb'); if (q) q.outerHTML = idxHTML();
-}
+// 지수 시세판은 없앰(운영자 요청 2026-12-30: 실시간이 아니면 뜻이 없고 네이버에서 봄). 코스피·코스닥은 시황 노트의 국내 칸 어제 줄에 한 줄로만
 function jaiHomeHTML() {
   const j = jaiLatest();
   if (!j) return S.user.admin ? '<section class="card jai"><div class="cardh"><h3><em class="ic i-spark"></em> JU AI</h3></div><p class="help" style="margin:0">평일 장이 끝나면 다음 거래일에 볼 자리(구간·근거)와 수급 분석이 여기에 올라와요.</p></section>' : '';
@@ -1178,12 +1160,10 @@ function renderHome() {
   const tab = ['review', 'plan'].includes(ls('sj_htab')) ? ls('sj_htab') : 'news', j = jaiLatest(), P = j ? jaiParse(j.note) : null, nw = newsLatest();
   const sub = { news: nw ? md(nw.date) + (nw.at ? ' ' + nw.at : '') : '준비 중', plan: P && P.ok ? P.next : '다음 거래일', review: j ? md(j.date) + '까지' : '지난 타점' };
   app().innerHTML = header('분석', { refresh: 1, noWho: true }) + `<main class="home">
-    ${idxHTML()}
     <div class="htab" role="tablist" style="grid-template-columns:repeat(3,1fr)">${[['news', '시황'], ['plan', '매매계획'], ['review', '복기']].map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-ht="${k}">${l}<small>${esc(sub[k])}</small></button>`).join('')}</div>
     ${tab === 'news' ? newsHTML() + flowHomeHTML() : tab === 'plan' ? jdHomeHTML() + jaiHomeHTML() : jdReviewHTML() + cmpHomeHTML() + winHomeHTML() + vtHomeHTML() + techHomeHTML()}</main>`;
   $$('[data-ht]').forEach(b => { b.onclick = () => { ls('sj_htab', b.dataset.ht); killCharts(); renderHome(); window.scrollTo(0, 0); }; });
   $$('[data-jch]').forEach(b => { b.onclick = () => jaiChart(b); });
-  loadIdx();
 }
 
 // ── 타점 목록 (매매 기록) ──
