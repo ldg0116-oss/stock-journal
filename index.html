@@ -693,7 +693,7 @@ function bindBoard() {
 // 기록: type 'journal' + cat. id 'jc_<아이디>_<분류>_<날짜>'(note), 학습 정리는 '..._learn'(kind 'learn')
 const cnId = (c, key) => 'jc_' + S.user.id + '_' + c + '_' + key;
 const catNotes = c => S.recs.filter(r => r.type === 'journal' && r.cat === c);
-const dayNotes = c => catNotes(c).filter(r => !['learn', 'fb', 'lec'].includes(r.kind) && r.note).sort((a, b) => b.date.localeCompare(a.date) || (b.owner === S.user.id) - (a.owner === S.user.id));
+const dayNotes = c => catNotes(c).filter(r => !['learn', 'fb', 'lec', 'vid'].includes(r.kind) && r.note).sort((a, b) => b.date.localeCompare(a.date) || (b.owner === S.user.id) - (a.owner === S.user.id));
 const foldSum = h => { const m = h.match(/^(.+)\s*\(([^()]+)\)\s*$/); return `<div><b>${esc(m ? m[1] : h)}</b>${m ? `<small>${esc(m[2])}</small>` : ''}</div>`; };
 const learnTitle = c => (c === JAI ? '기준과 검증 기록' : c === NEWS ? '큰 흐름 · 단기 흐름' : '타점에서 배운 것');
 function renderNotes(c) {
@@ -799,7 +799,7 @@ const n0 = s => +String(s || '').replace(/,/g, '') || 0;
 const p1 = v => (v > 0 ? '+' : '') + (+v).toFixed(1) + '%';
 const li = a => a.map(l => `<li>${esc(l)}</li>`).join('');
 const firstBuy = t => (t.fills || []).filter(f => f.side === 'B' && f.date).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))[0] || null;
-const jaiLatest = () => catNotes(JAI).filter(r => !['learn', 'fb'].includes(r.kind) && r.note).sort((a, b) => b.date.localeCompare(a.date))[0];
+const jaiLatest = () => catNotes(JAI).filter(r => !['learn', 'fb', 'vid'].includes(r.kind) && r.note).sort((a, b) => b.date.localeCompare(a.date))[0];
 // JU AI 노트 글을 ■ 제목 단위로 읽음. 글 형식은 private/jai/jai.js가 만듦(형식을 바꾸면 여기도 같이). 못 읽으면 글 그대로 보여 줌
 function jaiParse(note) {
   const secs = []; let cur = null;
@@ -940,6 +940,13 @@ function sectHTML(P) {
     return `<details class="jsub jsec"><summary><em class="ic i-eye"></em> ${esc(m ? m[1] + (/관점$/.test(m[1]) ? '으로 본 종목' : ' 섹터 분석') : s.h)} <span class="badge">${co.length ? (m && /관점$/.test(m[1]) ? '종목 ' : '회사 ') + co.length : esc((m && m[2]) || '')}</span></summary>${one ? `<p class="sone" style="margin-top:10px">${esc(one.replace(/^한줄:\s*/, ''))}</p>` : ''}<div class="ol">${tx.map(kv).join('')}</div>${co.length ? `<p class="help" style="margin:14px 0 2px">${m && /관점$/.test(m[1]) ? `종목 ${co.length}개. 누르면 이유와 과거 성적, 자리가 나와요.` : `회사 ${co.length}곳. 누르면 호재와 자리가 나와요.`}</p>${co.map(c => { const q = (c[1] || '').match(/^([\d,]+)\(([+-][\d.]+)%\)$/); return `<details class="lc"><summary><div><b>${esc(c[0])}</b>${q ? ` <span class="spx">${esc(q[1])} <em class="${ud(+q[2])}">${esc(q[2])}%</em></span>` : ''}<small>${esc(c[2] || '')}</small></div></summary><div class="lb"><div class="ol">${c.slice(3).map(kv).join('')}</div></div></details>`; }).join('')}` : ''}</details>`; }).join(''); // 섹터 칸은 길어서 접어 둠(12/23)
 }
 // 지수 시세판은 없앰(운영자 요청 2026-12-30: 실시간이 아니면 뜻이 없고 네이버에서 봄). 코스피·코스닥은 시황 노트의 국내 칸 어제 줄에 한 줄로만
+// 영상에서 나온 종목(운영자 요청 2027-01-01: 영상 내용을 분석 탭에 올리고 타점을 정해 유기적으로). 'jc_<운영자>_JAI_vid'(kind 'vid', 날짜 칸 비움) 한 행. 글은 private/jai/vid.js가 만듦: 맨 위 '기준:'·'성적:' 줄 + 영상마다 '■ 섹터 분석: … 영상 관점' 칸(sectHTML과 같은 줄 모양)
+function vidHomeHTML() {
+  const r = catNotes(JAI).find(x => x.kind === 'vid' && x.note); if (!r) return '';
+  const S0 = secsOf(r.note), top = (S0.find(x => !x.h) || { lines: [] }).lines, g = k => (top.find(l => l.startsWith(k + ':')) || '').replace(/^[^:]+:\s*/, ''), sect = S0.filter(x => /^섹터 분석:/.test(x.h)).map(x => ({ h: x.h, lines: x.lines.map(l => l.replace(/^\s*[-·•]\s*/, '').trim()) }));
+  if (!sect.length) return '';
+  return `<section class="card jai"><div class="cardh"><h3><em class="ic i-play"></em> 영상에서 나온 종목</h3><span class="sp"></span><span class="muted small">${esc((g('기준').match(/^[\d/]+ 종가/) || [''])[0])}</span></div><p class="help" style="margin:0 0 4px">영상이 말한 종목을 JU AI가 강의 매매법으로 다시 계산한 자리예요. 영상의 의견이고 권유가 아니에요.</p>${g('성적') ? `<p class="muted small" style="margin:6px 0 0">지금까지: ${esc(g('성적'))}</p>` : ''}${sectHTML({ sect })}<div class="brow"><a class="btn sm" href="#/lecture">영상 정리 보기</a></div></section>`;
+}
 function jaiHomeHTML() {
   const j = jaiLatest();
   if (!j) return S.user.admin ? '<section class="card jai"><div class="cardh"><h3><em class="ic i-spark"></em> JU AI</h3></div><p class="help" style="margin:0">평일 장이 끝나면 다음 거래일에 볼 자리(구간·근거)와 수급 분석이 여기에 올라와요.</p></section>' : '';
@@ -1161,7 +1168,7 @@ function renderHome() {
   const sub = { news: nw ? md(nw.date) + (nw.at ? ' ' + nw.at : '') : '준비 중', plan: P && P.ok ? P.next : '다음 거래일', review: j ? md(j.date) + '까지' : '지난 타점' };
   app().innerHTML = header('분석', { refresh: 1, noWho: true }) + `<main class="home">
     <div class="htab" role="tablist" style="grid-template-columns:repeat(3,1fr)">${[['news', '시황'], ['plan', '매매계획'], ['review', '복기']].map(([k, l]) => `<button role="tab" aria-selected="${tab === k}" class="${tab === k ? 'on' : ''}" data-ht="${k}">${l}<small>${esc(sub[k])}</small></button>`).join('')}</div>
-    ${tab === 'news' ? newsHTML() + flowHomeHTML() : tab === 'plan' ? jdHomeHTML() + jaiHomeHTML() : jdReviewHTML() + cmpHomeHTML() + winHomeHTML() + vtHomeHTML() + techHomeHTML()}</main>`;
+    ${tab === 'news' ? newsHTML() + flowHomeHTML() : tab === 'plan' ? jdHomeHTML() + jaiHomeHTML() + vidHomeHTML() : jdReviewHTML() + cmpHomeHTML() + winHomeHTML() + vtHomeHTML() + techHomeHTML()}</main>`;
   $$('[data-ht]').forEach(b => { b.onclick = () => { ls('sj_htab', b.dataset.ht); killCharts(); renderHome(); window.scrollTo(0, 0); }; });
   $$('[data-jch]').forEach(b => { b.onclick = () => jaiChart(b); });
 }
